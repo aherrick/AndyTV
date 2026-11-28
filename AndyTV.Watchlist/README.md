@@ -26,7 +26,7 @@ it ran). Both kinds post to Instagram and X; Friday posts the daily and weekend 
 
 After the runs, `SitePublishService` reads every saved edition and renders the whole site as static HTML: the
 homepage (latest daily, plus the weekend tab Friday-Saturday), an archived copy of each day at `/yyyy/mm/dd/`,
-the `/archive/` index and `sitemap.xml`. It zips them into `site.zip` in the public `andytv-watchlist` container
+the `/archive/` index, the About, Contact and Privacy pages (content in `assets/site/pages/`) and `sitemap.xml`. It zips them into `site.zip` in the public `andytv-watchlist` container
 and dispatches the `publish-watchlist-site` workflow, which unzips it into the site and deploys. A deploy
 replaces the whole site, so every zip carries the full archive.
 

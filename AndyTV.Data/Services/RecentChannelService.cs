@@ -20,6 +20,9 @@ public class RecentChannelService(IStorageProvider storage)
         storage.WriteJson(RecentChannelsFile, list.Take(MaxRecent));
     }
 
+    // The channel played last, which startup resumes.
+    public Channel GetLast() => GetRecentChannels().FirstOrDefault();
+
     public Channel GetPrevious()
     {
         var recents = GetRecentChannels();

@@ -105,34 +105,6 @@ On Fridays it also publishes a **Weekend** edition covering Saturday and Sunday,
 
 Follow the guide at [andytv.today](https://andytv.today) or [@AndyTVWatchlist on X](https://x.com/AndyTVWatchlist).
 
-## ▶️ AndyTV.VLC (Companion)
-`AndyTV.VLC` is a lightweight Blazor Server companion that lets you browse an IPTV playlist and launch any channel directly in VLC. Use it when you prefer VLC's player or want fast filtering/grouping.
-
-**Highlights**
-- Parse M3U (Title, Logo, Group, Stream URL)
-- Instant search + paging (MudBlazor table)
-- Dark mode
-- One‑click launch in VLC
-
-**Requires**
-- .NET 11 SDK
-- VLC installed (`C:/Program Files/VideoLAN/VLC/vlc.exe` default)
-
-**Configure VLC path** (`appsettings.json`):
-```json
-"VLC": { "Path": "D:/Apps/VLC/vlc.exe" }
-```
-
-**Run locally**
-```powershell
-cd AndyTV.VLC
-dotnet restore
-dotnet run
-```
-Open https://localhost:7001 and paste your M3U URL.
-
-> Security: Only the selected stream URL is passed to VLC; keep usage local/private.
-
 ## 🌐 AndyTV.Web (Browser Player)
 `AndyTV.Web` is a Blazor WebAssembly app that lets you watch IPTV streams directly in your browser — no downloads required.
 
@@ -161,7 +133,7 @@ The `local/` folder contains a lightweight Python streaming server that transcod
 4. Later fetches for that session return the current playlist; segments are served from `/{id}/`
 5. The server kills the transcode once nothing has fetched the playlist for 30s
 
-**Quality presets:** 240p, 320p (default), 360p, 480p, 576p, 720p
+**Quality presets:** 240p, 320p (default), 480p, 576p, 720p
 
 **Setup:**
 ```powershell

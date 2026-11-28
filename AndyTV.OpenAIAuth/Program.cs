@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 
-// One-time Sign in with ChatGPT login. Writes the credentials that CodexJobFn keeps refreshing.
+// One-time Sign in with ChatGPT login. Writes the credentials that ChatGptClient keeps refreshing.
 // Usage: dotnet run --project AndyTV.OpenAIAuth [output-file]
 
 const string Callback = "http://127.0.0.1:1455/auth/callback";

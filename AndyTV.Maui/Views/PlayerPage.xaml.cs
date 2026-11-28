@@ -61,7 +61,6 @@ public partial class PlayerPage
 
         var services = IPlatformApplication.Current.Services;
         services.GetRequiredService<RecentChannelService>().AddOrPromote(channel);
-        services.GetRequiredService<LastChannelService>().SaveLastChannel(channel);
         _localPlaybackService = services.GetRequiredService<LocalPlaybackService>();
         _libVLC = services.GetRequiredService<LibVLC>();
         _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);

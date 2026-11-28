@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using AndyTV.Data.Models;
 using AndyTV.Data.Services;
+using AndyTV.Maui.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -20,9 +21,6 @@ public partial class SettingsViewModel(
     // Search-only playlists (e.g. huge VOD lists) are left out of the channel list but still searchable.
     [ObservableProperty]
     public partial bool SearchOnly { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsBusy { get; set; }
 
     private bool _isLoaded;
 
@@ -54,7 +52,7 @@ public partial class SettingsViewModel(
     {
         var config = localConfigService.Load();
         LocalServerUrl = config.ServerUrl;
-        SelectedQuality = string.IsNullOrEmpty(config.Quality) ? "320" : config.Quality;
+        SelectedQuality = string.IsNullOrEmpty(config.Quality) ? LocalPlaybackService.DefaultQuality : config.Quality;
     }
 
     private void SaveLocalConfig()
@@ -96,33 +94,24 @@ public partial class SettingsViewModel(
             return;
         }
 
-        IsBusy = true;
-
-        try
+        var playlist = new Playlist
         {
-            var playlist = new Playlist
-            {
-                Name = PlaylistName.Trim(),
-                Url = PlaylistUrl.Trim(),
-                ShowInMenu = !SearchOnly,
-            };
+            Name = PlaylistName.Trim(),
+            Url = PlaylistUrl.Trim(),
+            ShowInMenu = !SearchOnly,
+        };
 
-            var existing = playlistService.LoadPlaylists();
-            existing.Add(playlist);
-            playlistService.SavePlaylists(existing);
+        var existing = playlistService.LoadPlaylists();
+        existing.Add(playlist);
+        playlistService.SavePlaylists(existing);
 
-            // Clear form and reload list
-            PlaylistName = string.Empty;
-            PlaylistUrl = string.Empty;
-            SearchOnly = false;
-            LoadPlaylists();
+        // Clear form and reload list
+        PlaylistName = string.Empty;
+        PlaylistUrl = string.Empty;
+        SearchOnly = false;
+        LoadPlaylists();
 
-            await Shell.Current.DisplayAlertAsync("Success", "Playlist added!", "OK");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        await Shell.Current.DisplayAlertAsync("Success", "Playlist added!", "OK");
     }
 
     public void SaveCurrentOrder()

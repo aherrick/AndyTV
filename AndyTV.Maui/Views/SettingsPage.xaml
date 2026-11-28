@@ -66,8 +66,6 @@
                 Text="Add Playlist"
                 Margin="0,4,0,0" />
 
-            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
-
             <BoxView
                 Margin="0,14"
                 HeightRequest="1"

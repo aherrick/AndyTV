@@ -10,8 +10,7 @@ namespace AndyTV.Maui.ViewModels;
 public partial class ChannelsViewModel(
     PlaylistService playlistService,
     RecentChannelService recentChannelService,
-    FavoriteChannelService favoriteChannelService,
-    LastChannelService lastChannelService
+    FavoriteChannelService favoriteChannelService
 ) : ObservableObject
 {
     private bool _isBusy;
@@ -63,7 +62,7 @@ public partial class ChannelsViewModel(
         else
         {
             // Let the resumed channel start buffering before playlist downloads compete for bandwidth.
-            if (lastChannelService.LoadLastChannel() is not null)
+            if (recentChannelService.GetLast() is not null)
             {
                 try
                 {

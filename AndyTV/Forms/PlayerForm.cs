@@ -35,7 +35,6 @@ internal sealed class PlayerForm : Form
     private readonly PlaylistService _playlistService;
     private readonly RecentChannelService _recentService;
     private readonly RecentSearchService _recentSearchService;
-    private readonly LastChannelService _lastService;
     private readonly FavoriteChannelService _favoriteService;
     private readonly ToolStripMenuItem _muteItem = new("Mute");
     private readonly ToolStripMenuItem _addFavoriteItem = new("Add Current to Favorites");
@@ -80,7 +79,6 @@ internal sealed class PlayerForm : Form
         _playlistService = new PlaylistService(storage);
         _recentService = new RecentChannelService(storage);
         _recentSearchService = new RecentSearchService(storage);
-        _lastService = new LastChannelService(storage);
         _favoriteService = new FavoriteChannelService(storage);
 
         Text = AppVersionName;
@@ -237,7 +235,7 @@ internal sealed class PlayerForm : Form
     private async Task Initialize()
     {
         // Play first — it only needs local storage, so playback never waits on the menu or playlists.
-        if (_lastService.LoadLastChannel() is { } last)
+        if (_recentService.GetLast() is { } last)
         {
             Play(last);
         }
@@ -875,7 +873,6 @@ internal sealed class PlayerForm : Form
     private void CommitRecent(Channel played)
     {
         _recentService.AddOrPromote(played);
-        _lastService.SaveLastChannel(played);
         UpdateCursor();
         RefreshRecent();
         ShowNowPlaying(played.DisplayName);

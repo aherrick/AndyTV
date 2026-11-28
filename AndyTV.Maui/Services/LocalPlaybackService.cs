@@ -6,6 +6,9 @@ namespace AndyTV.Maui.Services;
 
 public class LocalPlaybackService(LocalConfigService localConfigService)
 {
+    // Also the server's default (local/server.py).
+    public const string DefaultQuality = "320";
+
     // Tailscale is the only route to the server, so streams go through it whenever Tailscale is connected.
     // A new session id makes the server kill the previous stream and start a fresh one on the first playlist fetch.
     // Quality is null when the stream plays direct.
@@ -17,7 +20,7 @@ public class LocalPlaybackService(LocalConfigService localConfigService)
             return (sourceUrl, null);
         }
 
-        var quality = string.IsNullOrWhiteSpace(config.Quality) ? "320" : config.Quality;
+        var quality = string.IsNullOrWhiteSpace(config.Quality) ? DefaultQuality : config.Quality;
         var url = $"{config.ServerUrl.TrimEnd('/')}/live.m3u8?session={Guid.NewGuid():N}&quality={quality}&url={Uri.EscapeDataString(sourceUrl)}";
         return (url, quality);
     }

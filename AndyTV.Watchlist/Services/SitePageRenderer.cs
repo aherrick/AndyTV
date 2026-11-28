@@ -4,7 +4,8 @@ using AndyTV.Watchlist.Models;
 
 namespace AndyTV.Watchlist.Services;
 
-// Renders the site's pages as static HTML: the homepage, one archived copy per date, the archive hub and the sitemap.
+// Renders the site's pages as static HTML: the homepage, one archived copy per date, the archive hub, the About,
+// Contact and Privacy pages, and the sitemap.
 // app.js only switches panels and filters lists.
 public static class SitePageRenderer
 {
@@ -161,6 +162,32 @@ public static class SitePageRenderer
             </html>
             """;
     }
+
+    // About, Contact and Privacy: their content (assets/site/pages) in the head and footer every page shares,
+    // saved as about.html etc. and served at /about.
+    private static readonly (string Name, string Title, string Description)[] Pages =
+    [
+        ("about", "About AndyTV Watchlist", "How AndyTV Watchlist picks and ranks the best sports to watch each day."),
+        ("contact", "Contact AndyTV Watchlist", "Questions, feedback or corrections for AndyTV Watchlist."),
+        ("privacy", "Privacy Policy — AndyTV Watchlist", "What AndyTV Watchlist collects, how it uses analytics and cookies, and how to reach us."),
+    ];
+
+    public static IEnumerable<(string File, string Html)> RenderPages() =>
+        Pages.Select(page => (
+            $"{page.Name}.html",
+            $$"""
+            <!DOCTYPE html>
+            <html lang="en">
+            {{Head(page.Title, page.Description, $"/{page.Name}")}}
+            <body>
+            <main class="wrap legal">
+            {{File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "site", "pages", $"{page.Name}.html"))}}
+            </main>
+            {{Footer()}}
+            </body>
+            </html>
+            """
+        ));
 
     public static string RenderSitemap(List<SiteEdition> dailies)
     {

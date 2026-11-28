@@ -40,22 +40,21 @@ public sealed class WatchlistPublishingService(
             // 2. The model ranks and enriches the events.
             (var watchlist, run.Cost) = await researchService.Research(kind, days, events, cancellationToken);
 
-#if DEBUG
-            // Debug runs don't write results to blob storage, so the result is only logged.
-            logger.LogInformation(
-                "{kind} result: {watchlist}",
-                kind,
-                JsonSerializer.Serialize(watchlist, JsonSerializerOptions.Web)
-            );
-#else
             // 3. Save the site edition before social; the timer renders the page from it after the runs.
-            if (settings.CanPublishSite)
+            if (settings.SavesResults)
             {
                 var edition = new SiteEdition(targetDate, DateTimeOffset.UtcNow, watchlist, events);
                 await blobStore.SaveEdition(edition, kind, cancellationToken);
                 run.Feed = true;
             }
-#endif
+            else
+            {
+                logger.LogInformation(
+                    "{kind} result: {watchlist}",
+                    kind,
+                    JsonSerializer.Serialize(watchlist, JsonSerializerOptions.Web)
+                );
+            }
 
             // 4. Social posts run independently so one failing doesn't block the other.
             List<string> errors = [];
@@ -92,13 +91,11 @@ public sealed class WatchlistPublishingService(
         finally
         {
             run.Duration = (DateTimeOffset.UtcNow - run.Started).ToString(@"mm\:ss");
-#if !DEBUG
-            if (settings.CanPublishSite)
+            if (settings.SavesResults)
             {
                 await blobStore.SaveRunLog(run, log.ToString());
                 await blobStore.SaveRun(run);
             }
-#endif
         }
     }
 

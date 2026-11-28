@@ -221,19 +221,9 @@ function reveal() {
 addEventListener("hashchange", reveal);
 reveal();
 
-// Chip rows wrap with a mouse (styles.css), so this matters only for a mouse on a touch-first device,
-// e.g. a tablet: the wheel scrolls a one-line row sideways, and at either end the page scrolls as usual.
 // Scrolling and resizing (which includes a row or its panel being shown) update the row's edge fade.
 const resized = new ResizeObserver((entries) => entries.forEach((entry) => edge(entry.target)));
 for (const bar of $$(".sport-filter")) {
-  bar.addEventListener("wheel", (e) => {
-    if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    const max = bar.scrollWidth - bar.clientWidth;
-    if ((e.deltaY > 0 && bar.scrollLeft < max) || (e.deltaY < 0 && bar.scrollLeft > 0)) {
-      e.preventDefault();
-      bar.scrollLeft += e.deltaY;
-    }
-  }, { passive: false });
   bar.addEventListener("scroll", () => edge(bar), { passive: true });
   resized.observe(bar);
 }

@@ -2,7 +2,6 @@
 @inject IJSRuntime JSRuntime
 @inject ChannelManagerService ChannelManager
 @inject RecentChannelService RecentChannels
-@inject LastChannelService LastChannelService
 @using AndyTV.Data.Models
 @using AndyTV.Data.Services
 @using AndyTV.Web.Services
@@ -116,7 +115,7 @@
             return;
         }
 
-        if (LastChannelService.LoadLastChannel() is { } last && !string.IsNullOrWhiteSpace(last.Url))
+        if (RecentChannels.GetLast() is { } last && !string.IsNullOrWhiteSpace(last.Url))
         {
             await PlayChannel(last);
         }
@@ -129,8 +128,6 @@
 
         RecentChannels.AddOrPromote(channel);
         LoadRecent();
-
-        LastChannelService.SaveLastChannel(channel);
 
         if (!_playerInitialized)
         {

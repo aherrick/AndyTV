@@ -14,6 +14,5 @@ builder.Services.AddScoped<IStorageProvider, BlazorStorageProvider>();
 builder.Services.AddScoped<PlaylistService>();
 builder.Services.AddScoped<ChannelManagerService>();
 builder.Services.AddScoped<RecentChannelService>();
-builder.Services.AddScoped<LastChannelService>();
 
 await builder.Build().RunAsync();

@@ -22,16 +22,14 @@ public static class MauiProgram
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<AirPlayButton, AirPlayButtonHandler>())
             .ConfigureFonts(fonts =>
             {
-                fonts.AddFont("fa-light-300.ttf", nameof(FontAwesome.FontAwesomeLight));
-                fonts.AddFont("fa-regular-400.ttf", nameof(FontAwesome.FontAwesomeRegular));
-                fonts.AddFont("fa-solid-900.ttf", nameof(FontAwesome.FontAwesomeSolid));
+                fonts.AddFont("fa-regular-400.ttf", "FontAwesomeRegular");
+                fonts.AddFont("fa-solid-900.ttf", "FontAwesomeSolid");
             });
 
         // Services
         builder.Services.AddSingleton<IStorageProvider, MauiStorageProvider>();
         builder.Services.AddSingleton<PlaylistService>();
         builder.Services.AddSingleton<RecentChannelService>();
-        builder.Services.AddSingleton<LastChannelService>();
         builder.Services.AddSingleton<FavoriteChannelService>();
         builder.Services.AddSingleton<LocalConfigService>();
         builder.Services.AddSingleton<LocalPlaybackService>();

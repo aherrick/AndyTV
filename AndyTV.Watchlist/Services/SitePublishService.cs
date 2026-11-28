@@ -11,7 +11,7 @@ public sealed class SitePublishService(BlobStore blobStore, AppSettings settings
 {
     public async Task Publish(CancellationToken cancellationToken = default)
     {
-        if (!settings.CanPublishSite)
+        if (!settings.SavesResults)
         {
             return;
         }
@@ -54,6 +54,10 @@ public sealed class SitePublishService(BlobStore blobStore, AppSettings settings
                 {
                     Add($"{year.Key}/{month:00}/index.html", SitePageRenderer.RenderArchive(dailies, year.Key, month));
                 }
+            }
+            foreach (var (file, html) in SitePageRenderer.RenderPages())
+            {
+                Add(file, html);
             }
             Add("sitemap.xml", SitePageRenderer.RenderSitemap(dailies));
         }

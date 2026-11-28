@@ -23,7 +23,7 @@
                     Spacing="8"
                     Padding="40">
                     <Label
-                        FontFamily="FontAwesomeLight"
+                        FontFamily="FontAwesomeRegular"
                         Text="&#xf005;"
                         FontSize="42"
                         HorizontalOptions="Center"
