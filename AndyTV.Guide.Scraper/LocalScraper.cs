@@ -149,9 +149,10 @@ public static class LocalScraper
                         )
                     )
                     {
+                        // No StreamingTVId, so the guide shows no Watch button: affiliates differ by market,
+                        // so there's no one stream to play.
                         var show = new Show
                         {
-                            StreamingTVId = slug,
                             ChannelName = channelName,
                             Category = "LOCAL",
                             Subject = subject,
