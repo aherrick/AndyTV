@@ -242,8 +242,7 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                 {
                     team = $"#{position} {team}";
                 }
-                // Soccer's codes ("M05", "MAN") mean little to US viewers, so it names the team ("Mainz", "Man Utd").
-                var abbr = At(competitor, "team", board.Sport == "Soccer" ? "shortDisplayName" : "abbreviation")?.GetString();
+                var abbr = At(competitor, "team", "abbreviation")?.GetString();
                 if (competitor.GetProperty("homeAway").GetString() == "home")
                 {
                     (home, homeAbbr) = (team, abbr);

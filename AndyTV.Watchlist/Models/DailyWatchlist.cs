@@ -24,7 +24,7 @@ public sealed record WatchlistGame(
 {
     public List<WatchSource> Sources { get; init; } = [];
 
-    // ESPN's lines and team abbreviations (e.g. "BAL"; soccer uses short names like "Man Utd") for the game.
+    // ESPN's lines and team abbreviations (e.g. "BAL", "ARS") for the game.
     // Editions saved before these came from ESPN hold the model's copies instead.
     [FromFeed]
     public Betting? Betting { get; init; }

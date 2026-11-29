@@ -17,7 +17,6 @@ public sealed record SportsEvent(
     public Betting Betting { get; init; }
 
     // ESPN's team abbreviations (e.g. "BAL"), so the odds can name the spread favorite; null outside ESPN team boards.
-    // Soccer uses ESPN's short names instead ("Man Utd", not "MAN"), since its codes mean little to US viewers.
     public string AwayAbbr { get; init; }
     public string HomeAbbr { get; init; }
 

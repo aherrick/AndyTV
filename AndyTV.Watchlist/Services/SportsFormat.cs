@@ -85,7 +85,7 @@ public static partial class SportsFormat
     public static string Dates(WatchlistKind kind, DateOnly runDate, string format = "dddd, MMMM d") =>
         string.Join(" – ", kind.Days(runDate).Select(day => day.ToString(format, CultureInfo.InvariantCulture)));
 
-    // e.g. "DAL -3.5 · ML NYG +150 / DAL -180 · O/U 47.5" or, for soccer, "Mainz -1.5 · ML Augsburg +475 / Mainz -220 · Draw +350 · O/U 3.5";
+    // e.g. "DAL -3.5 · ML NYG +150 / DAL -180 · O/U 47.5" or, for soccer, "M05 -1.5 · ML FCA +475 / M05 -220 · Draw +350 · O/U 3.5";
     // empty when there are no lines.
     public static string Odds(WatchlistGame game) => string.Join(" · ", OddsParts(game));
 
