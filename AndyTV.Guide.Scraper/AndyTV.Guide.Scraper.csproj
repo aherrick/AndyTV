@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AngleSharp" Version="1.11.1-beta.1001" />
+    <PackageReference Include="AngleSharp" Version="1.11.1-beta.1004" />
   </ItemGroup>
 
   <ItemGroup>
