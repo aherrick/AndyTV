@@ -22,16 +22,15 @@ static class KeyboardHelper
         }
     }
 
+    // Ended outright: osk.exe ignores a close request from another app, so CloseMainWindow reports
+    // success while the keyboard stays on screen.
     public static void HideOnScreenKeyboard()
     {
         foreach (var p in Process.GetProcessesByName("osk"))
         {
             try
             {
-                if (!p.CloseMainWindow())
-                {
-                    p.Kill();
-                }
+                p.Kill();
                 Logger.Info("OSK closed");
             }
             catch (Exception ex)

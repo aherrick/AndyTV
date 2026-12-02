@@ -1,34 +1,78 @@
+using System.Runtime.InteropServices;
+
 namespace AndyTV;
+
+// A window's border, state and bounds before fullscreen, so leaving fullscreen puts it back.
+readonly record struct WindowLayout(FormBorderStyle Border, FormWindowState State, Rectangle Bounds);
 
 static class WindowExtensions
 {
-    public static bool IsFullscreen(this Form form) =>
+    private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+
+#pragma warning disable SYSLIB1054 // Use LibraryImport - not worth enabling unsafe blocks for one call
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out NativeRect value, int size);
+#pragma warning restore SYSLIB1054
+
+    private readonly record struct NativeRect(int Left, int Top, int Right, int Bottom);
+
+    public static bool IsBorderless(this Form form) =>
         form.FormBorderStyle == FormBorderStyle.None;
 
-    // Returns what ExitFullscreen should restore: null for maximized, otherwise the previous bounds.
-    public static Rectangle? EnterFullscreen(this Form form)
+    // Borderless over the whole screen; a borderless half is not fullscreen.
+    public static bool IsFullscreen(this Form form) =>
+        form.IsBorderless() && form.Bounds == Screen.PrimaryScreen.Bounds;
+
+    // Returns the layout ExitFullscreen restores.
+    public static WindowLayout EnterFullscreen(this Form form)
     {
-        Rectangle? restore = form.WindowState == FormWindowState.Maximized ? null : form.Bounds;
+        var layout = new WindowLayout(form.FormBorderStyle, form.WindowState, form.Bounds);
         form.SetBorderless(Screen.PrimaryScreen.Bounds);
-        return restore;
+        return layout;
     }
 
-    public static void ExitFullscreen(this Form form, Rectangle? restore)
+    // With no saved layout (the window started fullscreen), it leaves fullscreen maximized.
+    public static void ExitFullscreen(this Form form, WindowLayout? layout)
     {
-        form.FormBorderStyle = FormBorderStyle.Sizable;
-        form.WindowState = restore is null ? FormWindowState.Maximized : FormWindowState.Normal;
-        if (restore is { } bounds)
+        var (border, state, bounds) = layout ?? new(FormBorderStyle.Sizable, FormWindowState.Maximized, default);
+        form.FormBorderStyle = border;
+        form.WindowState = state;
+        if (state == FormWindowState.Normal)
         {
             form.Bounds = bounds;
         }
     }
 
-    // Borderless half-screen, so two windows can sit side by side.
-    public static void SnapToHalf(this Form form, bool left)
+    // Half the screen, so two windows sit side by side. Borderless halves cover the whole screen;
+    // bordered halves fill the working area, leaving the taskbar visible, as Windows Snap does.
+    public static void SnapToHalf(this Form form, bool left, bool bordered)
     {
-        var screen = Screen.PrimaryScreen.Bounds;
-        var x = left ? screen.X : screen.X + (screen.Width / 2);
-        form.SetBorderless(new Rectangle(x, screen.Y, screen.Width / 2, screen.Height));
+        var area = bordered ? Screen.PrimaryScreen.WorkingArea : Screen.PrimaryScreen.Bounds;
+        var leftWidth = area.Width / 2;
+        var half = left
+            ? area with { Width = leftWidth }
+            : area with { X = area.X + leftWidth, Width = area.Width - leftWidth };
+        if (!bordered)
+        {
+            form.SetBorderless(half);
+            return;
+        }
+
+        form.FormBorderStyle = FormBorderStyle.Sizable;
+        form.WindowState = FormWindowState.Normal;
+        form.Bounds = half;
+        // Windows adds an invisible resize border around the visible frame. Growing the window by it
+        // makes the two visible frames meet in the middle and reach the screen edges.
+        if (DwmGetWindowAttribute(form.Handle, DWMWA_EXTENDED_FRAME_BOUNDS, out var frame, Marshal.SizeOf<NativeRect>()) == 0)
+        {
+            var bounds = form.Bounds;
+            form.Bounds = Rectangle.FromLTRB(
+                half.Left - (frame.Left - bounds.Left),
+                half.Top - (frame.Top - bounds.Top),
+                half.Right + (bounds.Right - frame.Right),
+                half.Bottom + (bounds.Bottom - frame.Bottom)
+            );
+        }
     }
 
     private static void SetBorderless(this Form form, Rectangle bounds)

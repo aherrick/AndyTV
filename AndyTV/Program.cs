@@ -8,8 +8,12 @@ static class Program
 {
     public const string NewInstanceArg = "--new-instance";
     public const string RightArg = "--right";
+    public const string BorderedArg = "--bordered";
 
     public static bool StartOnRight { get; private set; }
+
+    // With StartOnRight: a bordered half beside a bordered first window, not a borderless one.
+    public static bool StartBordered { get; private set; }
 
     // Shortcut path is unchanged across updates, so Explorer keeps the cached icon unless told to refresh.
     private const int SHCNE_ASSOCCHANGED = 0x08000000;
@@ -31,6 +35,7 @@ static class Program
 
         var isNewInstance = args.Any(a => a.Equals(NewInstanceArg, StringComparison.OrdinalIgnoreCase));
         StartOnRight = args.Any(a => a.Equals(RightArg, StringComparison.OrdinalIgnoreCase));
+        StartBordered = args.Any(a => a.Equals(BorderedArg, StringComparison.OrdinalIgnoreCase));
 
         // A New Window launches with --new-instance to bypass the single-instance mutex.
         Mutex mutex = null;

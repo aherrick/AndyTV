@@ -53,11 +53,14 @@ internal sealed class PlayerForm : Form
     private Form _toast;
     private DateTime _leftDown = DateTime.MinValue;
     private DateTime _rightDown = DateTime.MinValue;
-    private Rectangle? _restoreBounds;
+    private WindowLayout? _restoreLayout;
 
     private const int LeftHoldSeconds = 1;
     private const int RightHoldSeconds = 5;
     private const int ChannelMenuPageSize = 250;
+
+    // Some providers put a whole event description in the channel name, which stretches the menu across the screen.
+    private const int MaxChannelTextLength = 80;
 
     // Playlists change through the day, so the channel menu reloads every half hour.
     private readonly PeriodicTimer _refreshTimer = new(TimeSpan.FromMinutes(30));
@@ -153,11 +156,11 @@ internal sealed class PlayerForm : Form
     {
         if (this.IsFullscreen())
         {
-            this.ExitFullscreen(_restoreBounds);
+            this.ExitFullscreen(_restoreLayout);
         }
         else
         {
-            _restoreBounds = this.EnterFullscreen();
+            _restoreLayout = this.EnterFullscreen();
         }
         UpdateCursor();
     }
@@ -222,7 +225,7 @@ internal sealed class PlayerForm : Form
     {
         if (Program.StartOnRight)
         {
-            this.SnapToHalf(left: false);
+            this.SnapToHalf(left: false, Program.StartBordered);
         }
         else
         {
@@ -255,12 +258,12 @@ internal sealed class PlayerForm : Form
 
     // Single place that decides the cursor: visible while the menu is open, otherwise
     // the spinner while channels load (_busy) or a channel connects (_pending), and
-    // hidden (fullscreen) / default (windowed) when idle.
+    // hidden (borderless: fullscreen or a borderless half) / default (bordered) when idle.
     private void UpdateCursor() =>
         _videoView.Cursor =
             _menuOpen ? Cursors.Default
             : _busy || _pending is not null ? Cursors.WaitCursor
-            : this.IsFullscreen() ? HiddenCursor
+            : this.IsBorderless() ? HiddenCursor
             : Cursors.Default;
 
     private async Task RunTimedRefresh()
@@ -708,6 +711,10 @@ internal sealed class PlayerForm : Form
 
     private ToolStripMenuItem ChannelItem(string text, Channel channel)
     {
+        if (text.Length > MaxChannelTextLength)
+        {
+            text = $"{text[..(MaxChannelTextLength - 1)].TrimEnd()}…";
+        }
         var item = new ToolStripMenuItem(text);
         item.Click += (_, _) => Play(channel);
         return item;
@@ -748,19 +755,21 @@ internal sealed class PlayerForm : Form
     private static void OpenUrl(string url) =>
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-    // Snap this window to the left half and launch a second instance on the right.
+    // Snap this window to the left half and launch a second instance on the right: borderless halves
+    // over the whole screen when this window is borderless, otherwise (normal or maximized) bordered
+    // halves with the taskbar visible.
     private void NewWindow()
     {
-        if (this.IsFullscreen())
-        {
-            this.SnapToHalf(left: true);
-            UpdateCursor();
-        }
+        var bordered = !this.IsBorderless();
+        this.SnapToHalf(left: true, bordered);
+        UpdateCursor();
         Process.Start(
             new ProcessStartInfo
             {
                 FileName = Application.ExecutablePath,
-                Arguments = $"{Program.NewInstanceArg} {Program.RightArg}",
+                Arguments = bordered
+                    ? $"{Program.NewInstanceArg} {Program.RightArg} {Program.BorderedArg}"
+                    : $"{Program.NewInstanceArg} {Program.RightArg}",
                 UseShellExecute = true,
                 WorkingDirectory = AppContext.BaseDirectory,
             }
