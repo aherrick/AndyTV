@@ -172,15 +172,15 @@ function pick(panel, target) {
 
 const pathTab = () => location.pathname.replace(/^\/+|\/+$/g, "");
 const header = document.querySelector(".site-header");
-const main = document.querySelector("main");
 
 document.addEventListener("click", (e) => {
   const go = e.target.closest("[data-go]");
   if (go) {
-    main.classList.toggle("tall", scrollY > 0);
+    // Scrolled past the header: keep the tab bar pinned and start the new list at its top. Measured first, since
+    // show() can briefly empty the page while it swaps panels, which pulls the scroll back to the top.
+    const top = Math.min(scrollY, header.offsetTop + header.offsetHeight);
     show(go.dataset.go, !go.dataset.go.includes(":"));
-    // Scrolled past the header: keep the tab bar pinned and start the new list at its top.
-    scrollTo(0, Math.min(scrollY, header.offsetTop + header.offsetHeight));
+    scrollTo(0, top);
     return;
   }
   const share = e.target.closest(".card-share");
