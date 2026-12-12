@@ -36,17 +36,7 @@ seed token, delete `instagram-token.txt` from that container.
 
 Each run saves a JSON summary (events, duration, cost, feed, X/Instagram ids, error) to
 `andytv-watchlist-private/runs/`. `GET /api/runs?code=<function key>` shows the latest 60 as a table.
-
-## ChatGPT session keep-alive
-
-`ChatGptClient.Ask<T>(model, prompt)` runs a web-search research call on the ChatGPT plan and returns T from a JSON schema. `WatchlistResearchService` uses it for Daily and Copilot for Weekend, both on `gpt-6.1-sol` at extra-high effort: the plan closes streams after about 15 minutes, and Weekend research can take longer. Daily falls back to Copilot if the ChatGPT call fails for any reason (usage limit, the 15-minute stream cut, invalid JSON); the run log says which one each research ran on. Debug builds never write results to blob storage (editions, run logs, `site.zip`); they log the result instead. Each call refreshes the Sign in with ChatGPT OAuth session
-stored in `andytv-watchlist-private/chatgpt-session.json`, saves the rotated refresh token back to that blob,
-then streams one `gpt-6.1-sol` Responses call. Create the first session once with
-`dotnet run --project AndyTV.OpenAIAuth` (browser sign-in, writes `~/chatgpt-session.json`), then upload it:
-
-```json
-{ "client_id": "oaiapp_...", "access_token": "...", "refresh_token": "...", "id_token": "...", "ext_agent_host_id": "urn:uuid:..." }
-```
+Debug builds never write results to blob storage (editions, run logs, `site.zip`); they log the result instead.
 
 ## Processing flow
 
