@@ -11,12 +11,10 @@ namespace AndyTV.Watchlist.Services;
 // Loads feed events and has the model rank them into a DailyWatchlist.
 public sealed class WatchlistResearchService(
     SportsEventService sportsEvents,
-    ChatGptClient chatGpt,
     AppSettings settings,
     ILogger<WatchlistResearchService> logger
 )
 {
-    // Both connections run the same model at extra-high reasoning effort.
     private const string ModelId = "gpt-6.1-sol";
 
     // The SDK's default options, minus the [FromFeed] fields that AttachFeedData fills in.
@@ -61,13 +59,7 @@ public sealed class WatchlistResearchService(
             events.Count(e => e.Betting is not null)
         );
         var prompt = WatchlistPrompt.Build(settings.WatchlistPrompt, days, events);
-
-        // Daily uses the ChatGPT plan. Weekend researches more days, so it goes straight to Copilot:
-        // the plan closes streams after 15 minutes and Copilot allows 45.
-        var (watchlist, cost) =
-            kind == WatchlistKind.Daily && await AskChatGpt(kind, prompt, cancellationToken) is { } answer
-                ? (answer, 0.0)
-                : await AskCopilot(kind, prompt, cancellationToken);
+        var (watchlist, cost) = await AskCopilot(kind, prompt, cancellationToken);
 
         // Every formatter (and SportsFormat.TopPicks) relies on rank order.
         watchlist.BestWatches.Sort((a, b) => a.Rank.CompareTo(b.Rank));
@@ -90,38 +82,6 @@ public sealed class WatchlistResearchService(
             }
 
             watchlist.BestWatches[i] = game.WithOddsFrom(match);
-        }
-    }
-
-    // Returns null on any failure (usage limit, the 15-minute stream cut, invalid JSON), so the caller
-    // falls back to Copilot instead of spending another long attempt on the plan.
-    private async Task<DailyWatchlist> AskChatGpt(
-        WatchlistKind kind,
-        string prompt,
-        CancellationToken cancellationToken
-    )
-    {
-        logger.LogInformation("{kind} research running on ChatGPT.", kind);
-        var started = Stopwatch.GetTimestamp();
-        try
-        {
-            var result = await chatGpt.Ask<DailyWatchlist>(ModelId, prompt, cancellationToken);
-            logger.LogInformation(
-                "{kind} research finished on ChatGPT in {elapsed} (no per-call cost).",
-                kind,
-                Stopwatch.GetElapsedTime(started).ToString(@"mm\:ss")
-            );
-            return result;
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            logger.LogWarning(
-                "{kind} research failed on ChatGPT after {elapsed}, falling back to Copilot: {error}",
-                kind,
-                Stopwatch.GetElapsedTime(started).ToString(@"mm\:ss"),
-                ex.Message
-            );
-            return null;
         }
     }
 
