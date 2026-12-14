@@ -53,6 +53,10 @@ internal sealed class PlayerForm : Form
     private Form _toast;
     private DateTime _leftDown = DateTime.MinValue;
     private DateTime _rightDown = DateTime.MinValue;
+
+    // The half New Window put this window in, kept apart from fullscreen: a borderless half that
+    // leaves fullscreen stays on its side with its border back.
+    private ScreenHalf? _half;
     private WindowLayout? _restoreLayout;
 
     private const int LeftHoldSeconds = 1;
@@ -152,15 +156,23 @@ internal sealed class PlayerForm : Form
         Shown += OnFormShown;
     }
 
-    private void OnVideoDoubleClick(object sender, MouseEventArgs e)
+    private void OnVideoDoubleClick(object sender, MouseEventArgs e) => ToggleFullscreen();
+
+    // Borderless is fullscreen, whole screen or half, and always goes back to a bordered window:
+    // a half to the same half with its border, the whole screen to the window it came from.
+    private void ToggleFullscreen()
     {
-        if (this.IsFullscreen())
+        if (!this.IsBorderless())
         {
-            this.ExitFullscreen(_restoreLayout);
+            _restoreLayout = this.EnterFullscreen();
+        }
+        else if (_half is { } side && !this.CoversScreen())
+        {
+            this.SnapToHalf(side, bordered: true);
         }
         else
         {
-            _restoreLayout = this.EnterFullscreen();
+            this.ExitFullscreen(_restoreLayout);
         }
         UpdateCursor();
     }
@@ -215,7 +227,16 @@ internal sealed class PlayerForm : Form
 
     private void OnFormKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.KeyCode == Keys.Escape)
+        if (e.KeyCode != Keys.Escape)
+        {
+            return;
+        }
+        // Leaving fullscreen comes first, so Esc never closes a window just to get out of it.
+        if (this.IsBorderless())
+        {
+            ToggleFullscreen();
+        }
+        else
         {
             Close();
         }
@@ -225,7 +246,8 @@ internal sealed class PlayerForm : Form
     {
         if (Program.StartOnRight)
         {
-            this.SnapToHalf(left: false, Program.StartBordered);
+            _half = ScreenHalf.Right;
+            this.SnapToHalf(ScreenHalf.Right, Program.StartBordered);
         }
         else
         {
@@ -761,7 +783,8 @@ internal sealed class PlayerForm : Form
     private void NewWindow()
     {
         var bordered = !this.IsBorderless();
-        this.SnapToHalf(left: true, bordered);
+        _half = ScreenHalf.Left;
+        this.SnapToHalf(ScreenHalf.Left, bordered);
         UpdateCursor();
         Process.Start(
             new ProcessStartInfo

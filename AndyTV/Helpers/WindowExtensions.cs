@@ -5,6 +5,13 @@ namespace AndyTV;
 // A window's border, state and bounds before fullscreen, so leaving fullscreen puts it back.
 readonly record struct WindowLayout(FormBorderStyle Border, FormWindowState State, Rectangle Bounds);
 
+// The half of the screen a window takes beside another.
+enum ScreenHalf
+{
+    Left,
+    Right,
+}
+
 static class WindowExtensions
 {
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
@@ -16,11 +23,12 @@ static class WindowExtensions
 
     private readonly record struct NativeRect(int Left, int Top, int Right, int Bottom);
 
+    // Fullscreen, over the whole screen or as a half beside another window.
     public static bool IsBorderless(this Form form) =>
         form.FormBorderStyle == FormBorderStyle.None;
 
-    // Borderless over the whole screen; a borderless half is not fullscreen.
-    public static bool IsFullscreen(this Form form) =>
+    // Borderless over the whole screen rather than a half.
+    public static bool CoversScreen(this Form form) =>
         form.IsBorderless() && form.Bounds == Screen.PrimaryScreen.Bounds;
 
     // Returns the layout ExitFullscreen restores.
@@ -45,11 +53,11 @@ static class WindowExtensions
 
     // Half the screen, so two windows sit side by side. Borderless halves cover the whole screen;
     // bordered halves fill the working area, leaving the taskbar visible, as Windows Snap does.
-    public static void SnapToHalf(this Form form, bool left, bool bordered)
+    public static void SnapToHalf(this Form form, ScreenHalf side, bool bordered)
     {
         var area = bordered ? Screen.PrimaryScreen.WorkingArea : Screen.PrimaryScreen.Bounds;
         var leftWidth = area.Width / 2;
-        var half = left
+        var half = side == ScreenHalf.Left
             ? area with { Width = leftWidth }
             : area with { X = area.X + leftWidth, Width = area.Width - leftWidth };
         if (!bordered)

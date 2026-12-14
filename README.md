@@ -22,7 +22,8 @@
 - **Left mouse:** click and hold for **1 second** → switch to **previous channel**
 - **Middle mouse:** click → **Mute / Unmute**
 - **Right mouse:** click → open **Menu**; click and hold for **5 seconds** → **exit**
-- **Double-click:** toggle **fullscreen**, returning the window to where it was
+- **Double-click:** toggle **fullscreen**, returning the window to where it was; a borderless side-by-side half gets its border back in the same half
+- **Esc:** leave **fullscreen**; when windowed, **exit**
 - **Scroll wheel:** cycle through **recent channels**
 - **Menu → New Window:** launch a second instance snapped side-by-side: bordered halves with the taskbar showing, or borderless halves when fullscreen
 
