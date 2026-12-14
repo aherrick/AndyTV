@@ -35,12 +35,14 @@ public sealed record AppSettings(
         && !string.IsNullOrWhiteSpace(InstagramAccessToken);
 
     // Editions, run logs and site.zip. Debug builds never save them; the run logs its result instead.
+    public bool SavesResults => !IsDebugBuild && !string.IsNullOrWhiteSpace(BlobConnectionString);
+
     // A property, not a constant, so the compiler doesn't flag the skipped saves as unreachable code.
-    public bool SavesResults =>
+    private static bool IsDebugBuild =>
 #if DEBUG
-        false;
+        true;
 #else
-        !string.IsNullOrWhiteSpace(BlobConnectionString);
+        false;
 #endif
 
     public static AppSettings Load()
