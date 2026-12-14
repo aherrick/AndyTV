@@ -9,8 +9,8 @@ jobs:
     env:
       # Roslynator targets up to net10.0; roll forward to the .NET 11 runtime.
       DOTNET_ROLL_FORWARD: LatestMajor
-      ROSLYNATOR_VERSION: 1.0.1
-      ROSLYNATOR_DIR: C:\code\_runners\_tools\roslynator\1.0.1
+      ROSLYNATOR_VERSION: 1.0.2
+      ROSLYNATOR_DIR: C:\code\_runners\_tools\roslynator\1.0.2
     steps:
       - uses: actions/checkout@v5
 
@@ -22,7 +22,7 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
-      # 0.11.0's bundled MSBuild can't load the .NET 11 SDK (MissingMethodException); 1.0.1 can.
+      # 0.11.0's bundled MSBuild can't load the .NET 11 SDK (MissingMethodException); 1.0.1 and later can.
       - name: Install Roslynator CLI
         shell: powershell
         run: |
