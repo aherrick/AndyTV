@@ -12,10 +12,12 @@ static class UpdateService
     {
         try
         {
+            // Reads only the newest release, through GitHub's latest-release link: GithubSource reads
+            // each of the 10 newest releases one after another, at ~3s apiece.
             // Deltas disabled: rebuilding the full package from a delta took ~60s locally,
             // longer than downloading the full package outright.
             var updater = new UpdateManager(
-                new GithubSource(RepoUrl, accessToken: null, prerelease: false),
+                new SimpleWebSource(RepoUrl + "/releases/latest/download/"),
                 new UpdateOptions { MaximumDeltasBeforeFallback = -1 });
 
             var info = await updater.CheckForUpdatesAsync();
