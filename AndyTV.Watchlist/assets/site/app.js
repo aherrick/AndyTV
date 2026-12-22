@@ -3,15 +3,18 @@
 // league and network, and wires up the header buttons.
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const tabs = $$(".tabs [data-go]").map((button) => button.dataset.go);
-const views = { timeline: "top", weekend: "top" };
+// Upcoming opens on its first day.
+const views = { timeline: "top", weekend: "top", upcoming: document.querySelector('[data-panel^="upcoming:"]')?.dataset.panel.split(":")[1] };
 const archived = "archived" in document.body.dataset;
 
 // Per panel with chips: the picked sport, league and network ("" = all, net "*" = any network listed),
 // and whether its network row is open. A tab switch clears the picks but leaves the row open or closed.
+// The Upcoming days share one, so flipping days keeps what's picked.
+const week = { sport: "", league: "", net: "", open: false, rowKey: "" };
 const picks = new Map(
   $$(".panel")
     .filter((panel) => panel.querySelector(".sport-filter"))
-    .map((panel) => [panel, { sport: "", league: "", net: "", open: false, rowKey: "" }])
+    .map((panel) => [panel, panel.dataset.panel.startsWith("upcoming:") ? week : { sport: "", league: "", net: "", open: false, rowKey: "" }])
 );
 
 // target is a tab ("plan") or tab:view ("timeline:all"); unknown tabs fall back to Top.
@@ -20,6 +23,7 @@ function show(target, push) {
   if (!tabs.includes(tab)) tab = "top";
   if (view) views[tab] = view;
   const panel = tab in views ? `${tab}:${views[tab]}` : tab;
+  const sameWeek = tab === "upcoming" && document.body.dataset.tab === "upcoming";
 
   document.body.dataset.tab = tab;
   for (const button of $$(".tabs [data-go]")) {
@@ -30,7 +34,7 @@ function show(target, push) {
     section.hidden = section.dataset.panel !== panel;
     const s = picks.get(section);
     if (s) {
-      s.sport = s.league = s.net = "";
+      if (!sameWeek) s.sport = s.league = s.net = "";
       update(section);
     }
     section.querySelector(".sport-filter")?.scrollTo(0, 0);
@@ -121,14 +125,16 @@ function update(panel) {
     panel.querySelector(".all-label").textContent = s.net === "" ? "All" : `All ${s.net === "*" ? "on TV" : s.net}`;
   }
 
-  // A sport chip dimmed to 0 can still be picked; say why the list is empty and offer the way out.
+  // A sport chip dimmed to 0 can still be picked (on a network, or on an Upcoming day without that sport);
+  // say why the list is empty and, for a network, offer the way out.
   const empty = panel.querySelector(".empty");
   if (empty) {
-    empty.hidden = shown > 0 || s.net === "";
+    empty.hidden = shown > 0;
     if (!empty.hidden) {
       const what = s.league || s.sport;
-      empty.textContent = `No ${what ? `${what} ` : ""}games ${s.net === "*" ? "on TV" : `on ${s.net}`}.`;
-      empty.insertAdjacentHTML("beforeend", '<button type="button">Show all networks</button>');
+      const where = s.net === "" ? "" : s.net === "*" ? " on TV" : ` on ${s.net}`;
+      empty.textContent = `No ${what ? `${what} ` : ""}games${where}.`;
+      if (s.net) empty.insertAdjacentHTML("beforeend", '<button type="button">Show all networks</button>');
     }
   }
 

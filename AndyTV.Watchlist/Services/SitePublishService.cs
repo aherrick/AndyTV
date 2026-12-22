@@ -7,7 +7,7 @@ namespace AndyTV.Watchlist.Services;
 
 // Renders every page from the saved editions into site.zip, uploads it, then has GitHub Actions deploy it.
 // A deploy replaces the whole site, so each zip carries the full archive, not just today.
-public sealed class SitePublishService(BlobStore blobStore, AppSettings settings)
+public sealed class SitePublishService(BlobStore blobStore, SportsEventService sportsEvents, AppSettings settings)
 {
     public async Task Publish(CancellationToken cancellationToken = default)
     {
@@ -29,6 +29,16 @@ public sealed class SitePublishService(BlobStore blobStore, AppSettings settings
                 ? WithOddsFrom(weekend, daily)
                 : null;
 
+        // Upcoming: the next 7 days straight from the feeds, unranked; a network ESPN hasn't listed yet shows up on a later run.
+        var today = EasternTimeZone.Today;
+        var upcoming = await Task.WhenAll(
+            Enumerable.Range(1, 7).Select(async offset =>
+            {
+                var day = today.AddDays(offset);
+                return (day, (await sportsEvents.GetEventsForDate(day, cancellationToken)).Distinct().ToList());
+            })
+        );
+
         await using var zip = new MemoryStream();
         await using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -39,7 +49,7 @@ public sealed class SitePublishService(BlobStore blobStore, AppSettings settings
             }
 
             // Today, not the latest daily's date, so a failed daily run never brings back an expired weekend.
-            Add("index.html", SitePageRenderer.Render(dailies[^1], Weekend(EasternTimeZone.Today, dailies[^1])));
+            Add("index.html", SitePageRenderer.Render(dailies[^1], Weekend(today, dailies[^1]), upcoming: upcoming));
             for (var i = 0; i < dailies.Count; i++)
             {
                 var date = dailies[i].TargetDate;

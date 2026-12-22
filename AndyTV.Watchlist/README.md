@@ -25,7 +25,8 @@ Each kind saves its site edition (ranked games, picks, plan and full schedule) p
 it ran). Both kinds post to Instagram and X; Friday posts the daily and weekend editions separately.
 
 After the runs, `SitePublishService` reads every saved edition and renders the whole site as static HTML: the
-homepage (latest daily, plus the weekend tab Friday-Saturday), an archived copy of each day at `/yyyy/mm/dd/`,
+homepage (latest daily, plus the weekend tab Friday-Saturday and an Upcoming tab: the next 7 days' full schedule,
+fetched from the feeds at render time with no ranking), an archived copy of each day at `/yyyy/mm/dd/`,
 the `/archive/` index, the About, Contact and Privacy pages (content in `assets/site/pages/`) and `sitemap.xml`. It zips them into `site.zip` in the public `andytv-watchlist` container
 and dispatches the `publish-watchlist-site` workflow, which unzips it into the site and deploys. A deploy
 replaces the whole site, so every zip carries the full archive.

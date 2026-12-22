@@ -27,6 +27,7 @@ public static class SitePageRenderer
     private static readonly string Clock = Svg("""<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16.5 12"/>""");
     private static readonly string Tv = Svg("""<rect width="20" height="15" x="2" y="7" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>""");
     private static readonly string Calendar = Svg("""<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>""");
+    private static readonly string CalendarClock = Svg("""<path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/>""");
     private static readonly string Download = Svg("""<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>""");
     private static readonly string Share = Svg("""<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>""");
     private static readonly string Sun = Svg("""<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>""", "icon-sun");
@@ -39,11 +40,12 @@ public static class SitePageRenderer
     private static readonly string Script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "assets", "site", "app.js"));
 
     // The homepage, or with nav the archived copy of daily's date: same body, plus a dated head and prev/next links.
-    public static string Render(SiteEdition daily, SiteEdition weekend, ArchiveNav nav = null)
+    // Only the homepage passes upcoming, since an archived page's next days are long gone.
+    public static string Render(SiteEdition daily, SiteEdition weekend, ArchiveNav nav = null, (DateOnly Day, List<SportsEvent> Events)[] upcoming = null)
     {
         var games = daily.Watchlist.BestWatches;
         List<WatchlistGame> all = [.. games, .. weekend?.Watchlist.BestWatches ?? []];
-        var schedule = Schedule(daily);
+        var schedule = Schedule(daily.Events, games);
         var chips = Chips(games.ConvertAll(game => (game.Sport, game.League)));
         List<string> tabs = [Tab("top", "Top", Trophy), Tab("timeline", "Timeline", Clock), Tab("plan", "Plan", Tv)];
         List<string> panels =
@@ -57,7 +59,7 @@ public static class SitePageRenderer
         if (weekend is not null)
         {
             var weekendGames = weekend.Watchlist.BestWatches;
-            var weekendSchedule = Schedule(weekend);
+            var weekendSchedule = Schedule(weekend.Events, weekendGames);
             var weekendChips = Chips(weekendGames.ConvertAll(game => (game.Sport, game.League)));
             var picks = Picks(weekendGames, true);
             tabs.Add(Tab("weekend", "Weekend", Calendar));
@@ -73,6 +75,15 @@ public static class SitePageRenderer
             SportsFormat.Dates(WatchlistKind.Daily, daily.TargetDate),
             weekend is null ? null : SportsFormat.Dates(WatchlistKind.Weekend, weekend.TargetDate)
         );
+        if (upcoming is not null)
+        {
+            tabs.Add(Tab("upcoming", "Upcoming", CalendarClock));
+            panels.AddRange(UpcomingPanels(upcoming));
+            // "December 23 – 29", or "December 30 – January 5" across months; no-break spaces keep each date on one line.
+            var (first, last) = (upcoming[0].Day, upcoming[^1].Day);
+            var range = $"{first.ToString("MMMM\u00a0d", CultureInfo.InvariantCulture)} – {last.ToString(first.Month == last.Month ? "%d" : "MMMM\u00a0d", CultureInfo.InvariantCulture)}";
+            date = $"""<span class="not-upcoming">{date}</span><span class="upcoming-only">{range}</span>""";
+        }
         var updated = Swap(Updated(daily), weekend is null ? null : Updated(weekend));
         var footer = Footer($"""<p class="updated">{updated}</p>""");
         var day = daily.TargetDate.ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture);
@@ -290,6 +301,24 @@ public static class SitePageRenderer
                 + """<p class="empty" hidden></p>"""
         );
 
+    // One All-style panel per upcoming day behind a pill per day. Every day carries the whole week's chips (app.js
+    // recounts them for the day), so a pick like Soccer → Premier League stays in place while flipping days.
+    private static IEnumerable<string> UpcomingPanels((DateOnly Day, List<SportsEvent> Events)[] days)
+    {
+        var schedules = Array.ConvertAll(days, day => Schedule(day.Events, []));
+        List<ScheduleRow> week = [.. schedules.SelectMany(rows => rows)];
+        var chips = Chips(week.ConvertAll(row => (row.Sport, row.League)), NetworkChips(week));
+        return days.Select((day, i) =>
+        {
+            var pills = days.Select(other =>
+                $"""<button type="button"{(other.Day == day.Day ? " class=\"active\" aria-current=\"true\"" : "")} data-go="upcoming:{DayKey(other.Day)}"><small>{other.Day.ToString("ddd", CultureInfo.InvariantCulture)}</small>{other.Day.Day}</button>""");
+            var line = $"""<div class="subtab-line day-line"><div class="subtabs days">{string.Concat(pills)}</div><button type="button" class="reset" hidden>{Undo}Reset</button></div>""";
+            return Panel($"upcoming:{DayKey(day.Day)}", line + chips + Rows(schedules[i], false, tbd: true) + """<p class="empty" hidden></p>""");
+        });
+    }
+
+    private static string DayKey(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
     // With reset, the switch sits centred in a line with a Reset at the right that app.js shows while anything is picked.
     private static string Subtabs(string tab, string active, bool reset = false)
     {
@@ -305,12 +334,12 @@ public static class SitePageRenderer
 
     // Every feed event by start time, then rank (unranked last), then matchup A-Z; events without a time go last.
     // Ranked games keep their feed matchup, so an exact match tags them; a renamed one just shows no rank.
-    private static List<ScheduleRow> Schedule(SiteEdition edition)
+    private static List<ScheduleRow> Schedule(List<SportsEvent> events, List<WatchlistGame> games)
     {
-        var ranked = edition.Watchlist.BestWatches.DistinctBy(game => game.Matchup).ToDictionary(game => game.Matchup);
+        var ranked = games.DistinctBy(game => game.Matchup).ToDictionary(game => game.Matchup);
         return
         [
-            .. edition.Events
+            .. events
                 .Select(e =>
                 {
                     var game = ranked.GetValueOrDefault(e.Matchup);
@@ -424,14 +453,15 @@ public static class SitePageRenderer
         return $"""<li class="game" data-slug="{Slug(game, all)}" data-sport="{E(game.Sport)}" data-league="{E(game.League)}"><div class="rank">{game.Rank}</div><div class="body">{share}<div class="title">{E(game.Matchup)}</div><div class="meta">{Time(game.StartTimeIso, weekend)}{network} · {SportsFormat.Icon(game.Sport)} {E(game.League)}</div>{odds}<div class="desc">{E(game.Reason.Trim())}</div>{sources}</div></li>""";
     }
 
-    private static string Rows(List<ScheduleRow> rows, bool weekend) =>
-        $"""<ul class="rows">{string.Concat(rows.Select(row => Row(row, weekend)))}</ul>""";
+    // With tbd (Upcoming), a missing network reads TBD: days out, ESPN often hasn't listed one yet.
+    private static string Rows(List<ScheduleRow> rows, bool weekend, bool tbd = false) =>
+        $"""<ul class="rows">{string.Concat(rows.Select(row => Row(row, weekend, tbd)))}</ul>""";
 
-    private static string Row(ScheduleRow row, bool weekend)
+    private static string Row(ScheduleRow row, bool weekend, bool tbd)
     {
         var day = weekend && row.Start is { } start ? $"""<div class="row-day">{SportsFormat.Day(start)}</div>""" : "";
         var rank = row.Rank is { } value ? $"#{value} overall · " : "";
-        var network = string.IsNullOrWhiteSpace(row.Network) ? "" : $"{Net(row.Network)} · ";
+        var network = !string.IsNullOrWhiteSpace(row.Network) ? $"{Net(row.Network)} · " : tbd ? "TBD · " : "";
         var networks = Networks(row.Network);
         var nets = networks.Length == 0 ? "" : $" data-nets=\"{E(string.Join('|', networks))}\"";
         return $"""<li data-sport="{E(row.Sport)}" data-league="{E(row.League)}"{nets}><div class="row-time">{day}{Time(row.Start)}</div><div class="row-body"><div class="row-game">{E(row.Matchup)}</div><div class="row-meta">{rank}{network}{SportsFormat.Icon(row.Sport)} {E(row.League)}</div>{Odds(row.Odds)}</div></li>""";

@@ -37,7 +37,9 @@
 }
 
 body:not([data-tab="weekend"]) .weekend-only,
-body[data-tab="weekend"] .daily-only {
+body[data-tab="weekend"] .daily-only,
+body:not([data-tab="upcoming"]) .upcoming-only,
+body[data-tab="upcoming"] .not-upcoming {
   display: none;
 }
 
@@ -435,7 +437,40 @@ body {
   border-radius: 6px;
 }
 
-/* A sport or league with no games on the picked network */
+/* Upcoming: a pill per day, Reset beside it; the pills swipe sideways when the week doesn't fit */
+.day-line {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.day-line .reset {
+  grid-column: 2;
+}
+
+.days {
+  justify-self: center;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.days::-webkit-scrollbar {
+  display: none;
+}
+
+.days button {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  padding: 4px 12px;
+  line-height: 1.2;
+}
+
+.days small {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+/* A sport or league with no games on the picked network or Upcoming day */
 .empty {
   margin: 0;
   padding: 18px 14px;
@@ -892,5 +927,18 @@ body {
   .tabs button {
     padding: 9px 5px;
     font-size: 0.85rem;
+  }
+
+  /* Friday and Saturday add Weekend; five tabs only fit a phone as words alone */
+  .tabs:has(> :nth-child(5)) {
+    gap: 6px;
+  }
+
+  .tabs:has(> :nth-child(5)) button {
+    padding-inline: 4px;
+  }
+
+  .tabs:has(> :nth-child(5)) svg {
+    display: none;
   }
 }
