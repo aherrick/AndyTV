@@ -15,6 +15,11 @@ jobs:
       - name: Publish Blazor WASM
         run: dotnet publish ./AndyTV.Guide/AndyTV.Guide.csproj -c Release -o build
 
+      # Syncfusion.Blazor.Themes ships every theme (~290 MB with their .gz/.br copies), past the Free plan's
+      # 250 MB app limit; index.html loads only fabric-dark.css.
+      - name: Drop unused Syncfusion themes
+        run: find build/wwwroot/_content/Syncfusion.Blazor.Themes -type f ! -name 'fabric-dark.css*' -delete
+
       - name: Deploy to Azure Static Web Apps
         uses: Azure/static-web-apps-deploy@v1
         with:
