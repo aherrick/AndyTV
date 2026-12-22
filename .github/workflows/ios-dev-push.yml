@@ -37,7 +37,10 @@ jobs:
             -p:CodesignKey="${{ env.CODESIGN_KEY }}" \
             -p:CodesignProvision="${{ env.CODESIGN_PROVISION }}"
 
+      # Best effort: the phone is often asleep, off the network or locked, which says nothing about the build,
+      # and a failed run here would also skip the ios workflow's ad-hoc build.
       - name: Install and launch on device
+        continue-on-error: true
         run: |
           xcrun devicectl device install app \
             --device "${{ secrets.IOS_DEVICE_UDID }}" \
