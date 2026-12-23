@@ -301,21 +301,20 @@ public static class SitePageRenderer
                 + """<p class="empty" hidden></p>"""
         );
 
-    // One All-style panel per upcoming day behind a pill per day. Every day carries the whole week's chips (app.js
-    // recounts them for the day), so a pick like Soccer → Premier League stays in place while flipping days.
-    private static IEnumerable<string> UpcomingPanels((DateOnly Day, List<SportsEvent> Events)[] days)
-    {
-        var schedules = Array.ConvertAll(days, day => Schedule(day.Events, []));
-        List<ScheduleRow> week = [.. schedules.SelectMany(rows => rows)];
-        var chips = Chips(week.ConvertAll(row => (row.Sport, row.League)), NetworkChips(week));
-        return days.Select((day, i) =>
+    // One All-style panel per upcoming day behind a pill per day, with chips for only that day's sports, leagues and
+    // networks. A day with one sport gets no chips, and a day with no events says so.
+    private static IEnumerable<string> UpcomingPanels((DateOnly Day, List<SportsEvent> Events)[] days) =>
+        days.Select(day =>
         {
             var pills = days.Select(other =>
                 $"""<button type="button"{(other.Day == day.Day ? " class=\"active\" aria-current=\"true\"" : "")} data-go="upcoming:{DayKey(other.Day)}"><small>{other.Day.ToString("ddd", CultureInfo.InvariantCulture)}</small>{other.Day.Day}</button>""");
             var line = $"""<div class="subtab-line day-line"><div class="subtabs days">{string.Concat(pills)}</div><button type="button" class="reset" hidden>{Undo}Reset</button></div>""";
-            return Panel($"upcoming:{DayKey(day.Day)}", line + chips + Rows(schedules[i], false, tbd: true) + """<p class="empty" hidden></p>""");
+            var schedule = Schedule(day.Events, []);
+            var sports = schedule.DistinctBy(row => row.Sport).Count();
+            var chips = sports < 2 ? "" : Chips(schedule.ConvertAll(row => (row.Sport, row.League)), NetworkChips(schedule));
+            var empty = sports == 0 ? """<p class="empty">No events scheduled for this day.</p>""" : """<p class="empty" hidden></p>""";
+            return Panel($"upcoming:{DayKey(day.Day)}", line + chips + Rows(schedule, false, tbd: true) + empty);
         });
-    }
 
     private static string DayKey(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

@@ -470,7 +470,7 @@ body {
   font-weight: 600;
 }
 
-/* A sport or league with no games on the picked network or Upcoming day */
+/* A sport or league with no games on the picked network, or an Upcoming day with no events */
 .empty {
   margin: 0;
   padding: 18px 14px;

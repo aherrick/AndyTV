@@ -9,7 +9,7 @@ const archived = "archived" in document.body.dataset;
 
 // Per panel with chips: the picked sport, league and network ("" = all, net "*" = any network listed),
 // and whether its network row is open. A tab switch clears the picks but leaves the row open or closed.
-// The Upcoming days share one, so flipping days keeps what's picked.
+// The Upcoming days share one, so flipping days keeps what's picked where the new day has it.
 const week = { sport: "", league: "", net: "", open: false, rowKey: "" };
 const picks = new Map(
   $$(".panel")
@@ -24,6 +24,7 @@ function show(target, push) {
   if (view) views[tab] = view;
   const panel = tab in views ? `${tab}:${views[tab]}` : tab;
   const sameWeek = tab === "upcoming" && document.body.dataset.tab === "upcoming";
+  if (sameWeek) resetUnavailable(document.querySelector(`[data-panel="${panel}"]`));
 
   document.body.dataset.tab = tab;
   for (const button of $$(".tabs [data-go]")) {
@@ -43,19 +44,32 @@ function show(target, push) {
   if (push && !archived) history.pushState(null, "", tab === "top" ? "/" : `/${tab}`);
 }
 
-// Shows the items that match the panel's picks, then recounts each chip row for the other picks: sports and
-// leagues within the picked network, networks within the picked sport and league. A league row shows under
-// its sport chip when that sport spans 2+ leagues; the network row (All lists only) opens from the TV toggle.
-function update(panel) {
-  const s = picks.get(panel);
-  const items = $$("[data-sport]", panel).map((el) => ({
+// A panel's games with what the chips filter on, and whether one matches the picked network, or sport and league.
+const itemsIn = (panel) =>
+  $$("[data-sport]", panel).map((el) => ({
     el,
     sport: el.dataset.sport,
     league: el.dataset.league,
     nets: el.dataset.nets?.split("|") ?? [],
   }));
-  const onNet = (item) => s.net === "" || (s.net === "*" ? item.nets.length > 0 : item.nets.includes(s.net));
-  const inSport = (item) => (s.sport === "" || item.sport === s.sport) && (s.league === "" || item.league === s.league);
+const onNet = (item, s) => s.net === "" || (s.net === "*" ? item.nets.length > 0 : item.nets.includes(s.net));
+const inSport = (item, s) => (s.sport === "" || item.sport === s.sport) && (s.league === "" || item.league === s.league);
+
+// Picks that the Upcoming day being opened has no games for go back to All: the sport and its league, then the
+// league, then the network. So a day with games never opens on an empty list.
+function resetUnavailable(day) {
+  const items = itemsIn(day);
+  if (!items.some((item) => item.sport === week.sport)) week.sport = week.league = "";
+  if (!items.some((item) => inSport(item, week))) week.league = "";
+  if (!items.some((item) => inSport(item, week) && onNet(item, week))) week.net = "";
+}
+
+// Shows the items that match the panel's picks, then recounts each chip row for the other picks: sports and
+// leagues within the picked network, networks within the picked sport and league. A league row shows under
+// its sport chip when that sport spans 2+ leagues; the network row (All lists only) opens from the TV toggle.
+function update(panel) {
+  const s = picks.get(panel);
+  const items = itemsIn(panel);
   const set = (chip, count, active) => {
     chip.querySelector(".count").textContent = count;
     chip.classList.toggle("active", active);
@@ -65,14 +79,14 @@ function update(panel) {
 
   let shown = 0;
   for (const item of items) {
-    item.el.hidden = !(onNet(item) && inSport(item));
+    item.el.hidden = !(onNet(item, s) && inSport(item, s));
     if (!item.el.hidden) shown++;
   }
   // Top Picks covers every sport, so it steps aside while one is picked.
   const topPicks = panel.querySelector(".top-picks");
   if (topPicks) topPicks.hidden = s.sport !== "";
 
-  const onNetItems = items.filter(onNet);
+  const onNetItems = items.filter((item) => onNet(item, s));
   for (const chip of $$("[data-filter]", panel)) {
     const sport = chip.dataset.filter;
     set(chip, onNetItems.filter((item) => sport === "" || item.sport === sport).length, sport === s.sport);
@@ -89,7 +103,7 @@ function update(panel) {
 
   const networkRow = panel.querySelector(".network-filter");
   if (networkRow) {
-    const inSportItems = items.filter(inSport);
+    const inSportItems = items.filter((item) => inSport(item, s));
     const perNet = new Map();
     for (const item of inSportItems) for (const net of item.nets) perNet.set(net, (perNet.get(net) ?? 0) + 1);
     const chips = $$("[data-net]", networkRow);
@@ -125,16 +139,14 @@ function update(panel) {
     panel.querySelector(".all-label").textContent = s.net === "" ? "All" : `All ${s.net === "*" ? "on TV" : s.net}`;
   }
 
-  // A sport chip dimmed to 0 can still be picked (on a network, or on an Upcoming day without that sport);
-  // say why the list is empty and, for a network, offer the way out.
+  // A sport chip dimmed to 0 can still be picked; say why the list is empty and offer the way out.
   const empty = panel.querySelector(".empty");
   if (empty) {
-    empty.hidden = shown > 0;
+    empty.hidden = shown > 0 || s.net === "";
     if (!empty.hidden) {
       const what = s.league || s.sport;
-      const where = s.net === "" ? "" : s.net === "*" ? " on TV" : ` on ${s.net}`;
-      empty.textContent = `No ${what ? `${what} ` : ""}games${where}.`;
-      if (s.net) empty.insertAdjacentHTML("beforeend", '<button type="button">Show all networks</button>');
+      empty.textContent = `No ${what ? `${what} ` : ""}games ${s.net === "*" ? "on TV" : `on ${s.net}`}.`;
+      empty.insertAdjacentHTML("beforeend", '<button type="button">Show all networks</button>');
     }
   }
 
