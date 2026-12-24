@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace AndyTV.Watchlist.Services;
 
-// Every sport in the watchlist, from ESPN's public scoreboards (no key), plus CFL from TheSportsDB.
+// Every sport in the watchlist, from ESPN's public scoreboards (no key), plus CFL and boxing from TheSportsDB.
 public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEventService> logger)
 {
     private const int MaxAttempts = 3;
@@ -17,8 +17,12 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
 
     private const string BaseUrl = "https://site.api.espn.com/apis/site/v2/sports/";
 
-    // ESPN's CFL data stops at 2023, so CFL comes from TheSportsDB's free tier (league 4405).
-    private const string CflUrl = "https://www.thesportsdb.com/api/v1/json/123/eventsday.php?l=4405&d=";
+    // ESPN has no boxing and its CFL data stops at 2023, so both come from TheSportsDB's free tier.
+    private const string SportsDbUrl = "https://www.thesportsdb.com/api/v1/json/123/eventsday.php";
+
+    // TheSportsDB refuses everything for two minutes after about 10 quick requests. Sent one at a time, only the refused
+    // request waits and retries (see Fetch) while the rest queue behind it, so none are lost.
+    private static readonly SemaphoreSlim SportsDbTurn = new(1);
 
     private static readonly string[] TennisTours = ["atp", "wta"];
     private static readonly string[] TennisLateRounds = ["Quarterfinal", "Semifinal", "Final"];
@@ -110,6 +114,7 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                 LoadGolf(date, cancellationToken),
                 LoadTennis(date, cancellationToken),
                 LoadUfc(date, cancellationToken),
+                LoadBoxing(date, cancellationToken),
                 LoadCfl(date, cancellationToken),
                 .. Scoreboards.Select(board => LoadScoreboard(board, date, cancellationToken)),
             ]
@@ -128,10 +133,16 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                 request.Headers.TryAddWithoutValidation(name, value);
             }
 
+            var wait = TimeSpan.FromSeconds(attempt * 2);
             await Throttle.WaitAsync(cancellationToken);
             try
             {
                 using var response = await httpClient.SendAsync(request, cancellationToken);
+                // Wait as long as the server asks (TheSportsDB says 2 minutes), unless that would hold up the run.
+                if (response.Headers.RetryAfter?.Delta is { TotalMinutes: <= 3 } asked)
+                {
+                    wait = asked + TimeSpan.FromSeconds(2);
+                }
                 response.EnsureSuccessStatusCode();
                 return await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken);
             }
@@ -150,7 +161,7 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                 Throttle.Release();
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(attempt * 2), cancellationToken);
+            await Task.Delay(wait, cancellationToken);
         }
     }
 
@@ -355,16 +366,35 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
         return Math.Round(price >= 2 ? (price - 1) * 100 : -100 / (price - 1), MidpointRounding.AwayFromZero);
     }
 
-    // TheSportsDB buckets games by UTC day, so late western kickoffs land on the next day's list.
+    // A TheSportsDB league's events for a date and the next: it buckets them by UTC day, so late western starts land on
+    // the next day's list.
+    private async Task<List<JsonElement>> FetchSportsDb(
+        int leagueId,
+        string league,
+        DateOnly date,
+        CancellationToken cancellationToken
+    )
+    {
+        List<JsonElement> events = [];
+        foreach (var day in (DateOnly[])[date, date.AddDays(1)])
+        {
+            await SportsDbTurn.WaitAsync(cancellationToken);
+            try
+            {
+                events.AddRange(await FetchEvents($"{SportsDbUrl}?l={leagueId}&d={day:yyyy-MM-dd}", league, cancellationToken));
+            }
+            finally
+            {
+                SportsDbTurn.Release();
+            }
+        }
+        return events;
+    }
+
     private async Task<List<SportsEvent>> LoadCfl(DateOnly date, CancellationToken cancellationToken)
     {
-        DateOnly[] days = [date, date.AddDays(1)];
-        var feeds = await Task.WhenAll(
-            days.Select(day => FetchEvents($"{CflUrl}{day:yyyy-MM-dd}", "CFL", cancellationToken))
-        );
-
         List<SportsEvent> events = [];
-        foreach (var game in feeds.SelectMany(games => games))
+        foreach (var game in await FetchSportsDb(4405, "CFL", date, cancellationToken))
         {
             var home = game.GetProperty("strHomeTeam").GetString();
             var away = game.GetProperty("strAwayTeam").GetString();
@@ -405,6 +435,42 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Select(name => new SportsEvent("MMA", "UFC", null, null, null) { EventName = name }),
         ];
+    }
+
+    // One event per boxing card, named for its main event. Like UFC, the listed time is the first bout, so the
+    // main-card time is left for the model to research.
+    private async Task<List<SportsEvent>> LoadBoxing(DateOnly date, CancellationToken cancellationToken)
+    {
+        List<SportsEvent> events = [];
+        foreach (var card in await FetchSportsDb(4445, "Boxing", date, cancellationToken))
+        {
+            var name = At(card, "strEvent")?.GetString();
+            if (
+                string.IsNullOrWhiteSpace(name)
+                || At(card, "strPostponed")?.GetString() == "yes"
+                || !DateTimeOffset.TryParse(
+                    At(card, "strTimestamp")?.GetString(),
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal,
+                    out var start
+                )
+            )
+            {
+                continue;
+            }
+
+            // A card with no time yet is stamped midnight UTC, which is the evening before in Eastern, so midnight
+            // goes by the card's own date.
+            var day = start.TimeOfDay == TimeSpan.Zero
+                && DateOnly.TryParse(At(card, "dateEventLocal")?.GetString(), CultureInfo.InvariantCulture, out var local)
+                    ? local
+                    : EasternTimeZone.Date(start);
+            if (day == date)
+            {
+                events.Add(new("Boxing", "Boxing", null, null, null) { EventName = name });
+            }
+        }
+        return events;
     }
 
     private async Task<List<SportsEvent>> LoadGolf(DateOnly date, CancellationToken cancellationToken)

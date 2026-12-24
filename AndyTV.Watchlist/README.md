@@ -8,11 +8,14 @@ The app runs on Linux Flex Consumption, where Azure does not support
 
 The watchlist is produced end to end in the function: ESPN's public scoreboards
 (MLB, NFL, NHL, NBA/WNBA, college football and basketball, curated soccer, UFC, F1,
-NASCAR Cup, IndyCar, PGA Tour, Grand Slam tennis) supply the candidate events, then GitHub Copilot
-(`gpt-6.1-sol`, web search/fetch only)
-ranks and enriches them with one shared prompt (`WatchlistPrompt`). Feed schedules and ESPN's TV
-networks are authoritative; only UFC main-card times, golf/tennis times ESPN hasn't confirmed and
-missing networks are researched.
+NASCAR Cup, IndyCar, PGA Tour, Grand Slam tennis) and TheSportsDB (boxing and CFL, which ESPN's
+feeds lack) supply the candidate events, then GitHub Copilot (`gpt-6.1-sol`, web search/fetch only)
+ranks and enriches them with one shared prompt (`WatchlistPrompt`). It only picks from those events, so
+a sport with no feed never appears. Feed schedules and ESPN's TV networks are authoritative; only
+UFC and boxing main-card times, golf/tennis times ESPN hasn't confirmed and missing networks are researched.
+
+TheSportsDB's free key refuses everything for two minutes after about 10 quick requests. The loader sends
+them one at a time and waits out each refusal, which adds about four minutes to the nightly Upcoming fetch.
 
 Settings: `WATCHLIST_PROMPT` (required; one-line prompt with
 `{dates}`, `{firstDay}`, `{count}` placeholders), `COPILOT_GITHUB_TOKEN` (fine-grained PAT with

@@ -18,7 +18,7 @@ public static partial class SportsFormat
             "Racing" => "🏁",
             "Golf" => "⛳",
             "Tennis" => "🎾",
-            "MMA" => "🥊",
+            "MMA" or "Boxing" => "🥊",
             _ => "📺",
         };
 
