@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using AndyTV.Watchlist.Configuration;
+using AndyTV.Watchlist.Models;
 using AndyTV.Watchlist.Services;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Http;
@@ -34,7 +35,19 @@ public sealed class AndyTVWatchlistFeedsFn(SportsEventService sportsEvents, AppS
             return badRequest;
         }
 
-        var events = await sportsEvents.GetEventsForDate(date, request.FunctionContext.CancellationToken);
+        // The loader waits out TheSportsDB's two-minute refusals, which a few lookups in a row can set off; a browser won't.
+        List<SportsEvent> events;
+        try
+        {
+            events = await sportsEvents.GetEventsForDate(date, request.FunctionContext.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        catch (TimeoutException)
+        {
+            var busy = request.CreateResponse(HttpStatusCode.ServiceUnavailable);
+            await busy.WriteStringAsync("Still waiting on a feed, most likely TheSportsDB refusing requests. Try again in two minutes.");
+            return busy;
+        }
 
         var output = new StringBuilder($"{date:yyyy-MM-dd}: {events.Count} events\n");
         foreach (var e in events.OrderBy(e => e.StartTimeIso))
