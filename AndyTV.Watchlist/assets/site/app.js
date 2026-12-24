@@ -1,13 +1,15 @@
 // Inlined at the end of index.html by SitePageRenderer, so the right tab is shown before first paint.
 // The page already holds every tab and list; this only switches panels, filters lists by sport,
-// league and network, and wires up the header buttons.
+// league and network, keeps the address on what's open, and wires up the header buttons.
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const tabs = $$(".tabs [data-go]").map((button) => button.dataset.go);
-// Upcoming opens on its first day.
-const views = { timeline: "top", weekend: "top", upcoming: document.querySelector('[data-panel^="upcoming:"]')?.dataset.panel.split(":")[1] };
+const panels = new Map($$(".panel").map((panel) => [panel.dataset.panel, panel]));
+// The view each tab first opens on (for Upcoming, its first day), and the one it's on now.
+const firstViews = { timeline: "top", weekend: "top", upcoming: [...panels.keys()].find((key) => key.startsWith("upcoming:"))?.split(":")[1] };
+const views = { ...firstViews };
 const archived = "archived" in document.body.dataset;
 
-// Per panel with chips: the picked sport, league and network ("" = all, net "*" = any network listed),
+// Per panel with chips: the picked sport, league and network ("" = all, net "any" = any network listed),
 // and whether its network row is open. A tab switch clears the picks but leaves the row open or closed.
 // The Upcoming days share one, so flipping days keeps what's picked where the new day has it.
 const week = { sport: "", league: "", net: "", open: false, rowKey: "" };
@@ -17,31 +19,27 @@ const picks = new Map(
     .map((panel) => [panel, panel.dataset.panel.startsWith("upcoming:") ? week : { sport: "", league: "", net: "", open: false, rowKey: "" }])
 );
 
-// target is a tab ("plan") or tab:view ("timeline:all"); unknown tabs fall back to Top.
-function show(target, push) {
-  let [tab, view] = target.split(":");
-  if (!tabs.includes(tab)) tab = "top";
+// target is a tab ("plan") or tab:view ("timeline:all"). picked is the sport, league and network a link asks for;
+// opened any other way, a tab starts with nothing picked.
+function show(target, picked) {
+  const [tab, view] = target.split(":");
   if (view) views[tab] = view;
-  const panel = tab in views ? `${tab}:${views[tab]}` : tab;
-  const sameWeek = tab === "upcoming" && document.body.dataset.tab === "upcoming";
-  if (sameWeek) resetUnavailable(document.querySelector(`[data-panel="${panel}"]`));
+  const panel = panels.get(tab in views ? `${tab}:${views[tab]}` : tab);
+  const sameWeek = !picked && tab === "upcoming" && document.body.dataset.tab === "upcoming";
+  if (!sameWeek) for (const s of picks.values()) s.sport = s.league = s.net = "";
+  // An Upcoming day without chips isn't in picks, but still resets what the week has picked.
+  resetUnavailable(panel, Object.assign(picks.get(panel) ?? week, picked), picked);
 
   document.body.dataset.tab = tab;
   for (const button of $$(".tabs [data-go]")) {
     button.classList.toggle("active", button.dataset.go === tab);
     button.ariaCurrent = button.dataset.go === tab ? "page" : null;
   }
-  for (const section of $$(".panel")) {
-    section.hidden = section.dataset.panel !== panel;
-    const s = picks.get(section);
-    if (s) {
-      if (!sameWeek) s.sport = s.league = s.net = "";
-      update(section);
-    }
-    section.querySelector(".sport-filter")?.scrollTo(0, 0);
+  for (const section of panels.values()) {
+    section.hidden = section !== panel;
+    if (picks.has(section)) update(section);
   }
-  // Archived pages live at /yyyy/mm/dd/, so tab switches there don't touch the URL.
-  if (push && !archived) history.pushState(null, "", tab === "top" ? "/" : `/${tab}`);
+  for (const row of $$(".days, .sport-filter", panel)) bringIn(row);
 }
 
 // A panel's games with what the chips filter on, and whether one matches the picked network, or sport and league.
@@ -52,16 +50,17 @@ const itemsIn = (panel) =>
     league: el.dataset.league,
     nets: el.dataset.nets?.split("|") ?? [],
   }));
-const onNet = (item, s) => s.net === "" || (s.net === "*" ? item.nets.length > 0 : item.nets.includes(s.net));
+const onNet = (item, s) => s.net === "" || (s.net === "any" ? item.nets.length > 0 : item.nets.includes(s.net));
 const inSport = (item, s) => (s.sport === "" || item.sport === s.sport) && (s.league === "" || item.league === s.league);
 
-// Picks that the Upcoming day being opened has no games for go back to All: the sport and its league, then the
-// league, then the network. So a day with games never opens on an empty list.
-function resetUnavailable(day) {
-  const items = itemsIn(day);
-  if (!items.some((item) => item.sport === week.sport)) week.sport = week.league = "";
-  if (!items.some((item) => inSport(item, week))) week.league = "";
-  if (!items.some((item) => inSport(item, week) && onNet(item, week))) week.net = "";
+// Picks that the list being opened (another Upcoming day, or a link's) has no games for go back to All: the sport
+// and its league, then the league, then the network. So flipping to a day with games never opens it empty. A link
+// keeps its network, and the list says there's nothing on it, unless the list has no network chips to clear it with.
+function resetUnavailable(panel, s, link) {
+  const items = itemsIn(panel);
+  if (!items.some((item) => item.sport === s.sport)) s.sport = s.league = "";
+  if (!items.some((item) => inSport(item, s))) s.league = "";
+  if (link ? !panel.querySelector(".network-filter") : !items.some((item) => inSport(item, s) && onNet(item, s))) s.net = "";
 }
 
 // Shows the items that match the panel's picks, then recounts each chip row for the other picks: sports and
@@ -109,7 +108,7 @@ function update(panel) {
     const chips = $$("[data-net]", networkRow);
     for (const chip of chips) {
       const net = chip.dataset.net;
-      const count = net === "" ? inSportItems.length : net === "*" ? inSportItems.filter((item) => item.nets.length).length : perNet.get(net) ?? 0;
+      const count = net === "" ? inSportItems.length : net === "any" ? inSportItems.filter((item) => item.nets.length).length : perNet.get(net) ?? 0;
       set(chip, count, net === s.net);
       // Networks with no games for this sport and league drop out, so no pick there can come up empty.
       chip.hidden = count === 0 && net !== "" && net !== s.net;
@@ -117,18 +116,13 @@ function update(panel) {
     // After All networks and On TV: the most games first. Picking a network doesn't move its chip, so it stays
     // under the pointer or finger.
     const games = (chip) => perNet.get(chip.dataset.net) ?? 0;
-    const named = chips.filter((chip) => chip.dataset.net !== "" && chip.dataset.net !== "*");
+    const named = chips.filter((chip) => chip.dataset.net !== "" && chip.dataset.net !== "any");
     networkRow.append(...named.sort((a, b) => games(b) - games(a) || a.dataset.net.localeCompare(b.dataset.net)));
     networkRow.hidden = !s.open;
-    // Opening the row or picking a new sport or league starts the row back at its start, scrolled just far
-    // enough to keep the picked network in view. Wrapped rows don't scroll, so this only moves a swiped row.
+    // Opening the row or picking a new sport or league brings the picked network into view.
     const rowKey = s.open ? `${s.sport}|${s.league}` : "";
     if (rowKey !== s.rowKey) {
-      networkRow.scrollLeft = 0;
-      const picked = named.find((chip) => chip.dataset.net === s.net);
-      if (picked && s.open) {
-        networkRow.scrollLeft = picked.getBoundingClientRect().right - networkRow.getBoundingClientRect().right + 24;
-      }
+      bringIn(networkRow);
       s.rowKey = rowKey;
     }
 
@@ -136,7 +130,7 @@ function update(panel) {
     toggle.setAttribute("aria-expanded", s.open);
     toggle.classList.toggle("on", s.net !== "");
     // "All ESPN+ 11", like the league row's "All Basketball": says what the count covers, even with the row closed.
-    panel.querySelector(".all-label").textContent = s.net === "" ? "All" : `All ${s.net === "*" ? "on TV" : s.net}`;
+    panel.querySelector(".all-label").textContent = s.net === "" ? "All" : `All ${s.net === "any" ? "on TV" : s.net}`;
   }
 
   // A sport chip dimmed to 0 can still be picked; say why the list is empty and offer the way out.
@@ -145,7 +139,7 @@ function update(panel) {
     empty.hidden = shown > 0 || s.net === "";
     if (!empty.hidden) {
       const what = s.league || s.sport;
-      empty.textContent = `No ${what ? `${what} ` : ""}games ${s.net === "*" ? "on TV" : `on ${s.net}`}.`;
+      empty.textContent = `No ${what ? `${what} ` : ""}games on ${s.net === "any" ? "TV" : s.net}.`;
       empty.insertAdjacentHTML("beforeend", '<button type="button">Show all networks</button>');
     }
   }
@@ -161,6 +155,14 @@ function update(panel) {
 function edge(bar) {
   const max = bar.scrollWidth - bar.clientWidth;
   bar.classList.toggle("more", max > 1 && bar.scrollLeft < max - 1);
+}
+
+// Puts a row of days or chips back at its start, scrolled just far enough to show the picked one clear of the 40px
+// edge fade. Wrapped rows don't scroll, so this only moves a swiped row.
+function bringIn(row) {
+  row.scrollLeft = 0;
+  const picked = row.querySelector(".active");
+  if (picked) row.scrollLeft = picked.getBoundingClientRect().right - row.getBoundingClientRect().right + 40;
 }
 
 function pick(panel, target) {
@@ -186,9 +188,73 @@ function pick(panel, target) {
     panel.querySelector('[data-filter=""]').focus({ preventScroll: true });
   }
   update(panel);
+  save();
 }
 
-const pathTab = () => location.pathname.replace(/^\/+|\/+$/g, "");
+// What's picked in the open list; nothing on a tab without chips.
+const openPicks = () => picks.get([...panels.values()].find((panel) => !panel.hidden)) ?? {};
+
+// The # part of an address: the open view or day and the picks, or "" for a tab as it first opens. An archived page
+// has no tab in its path, so that's here too. Upcoming's first day changes daily, so it's left out only while
+// nothing is picked on it; dated always names it.
+function fragment(dated) {
+  const { tab } = document.body.dataset;
+  const { sport, league, net } = openPicks();
+  const link = new URLSearchParams();
+  if (archived && tab !== "top") link.set("tab", tab);
+  if (views[tab] !== firstViews[tab] || (tab === "upcoming" && (dated || sport || net))) {
+    link.set(tab === "upcoming" ? "day" : "view", views[tab]);
+  }
+  if (sport) link.set("sport", sport);
+  if (league) link.set("league", league);
+  if (net) link.set("net", net);
+  const text = link.toString();
+  return text && `#${text}`;
+}
+
+// Puts what's open in the address, so a refresh, Back, a bookmark or a share returns to it. Only a tab switch adds a
+// Back step, and on an archived page, whose tabs share one path, not even that. Only the # changes with a pick:
+// Analytics counts any other change as a page view.
+function save(push) {
+  const { tab } = document.body.dataset;
+  const path = archived ? location.pathname : tab === "top" ? "/" : `/${tab}`;
+  if (push && !archived) history.pushState(null, "", path + fragment());
+  else history.replaceState(null, "", path + location.search + fragment());
+}
+
+// Opens what the address says: a shared game (#slug), or a tab with its view or day and its picks, e.g.
+// /upcoming#day=2026-12-28&sport=Basketball. Unknown tabs fall back to Top, unknown views to the tab's first.
+function route(reloaded) {
+  if (reveal()) return;
+  const link = new URLSearchParams(location.hash.slice(1));
+  let tab = link.get("tab") || (!archived && location.pathname.replace(/^\/+|\/+$/g, "")) || "top";
+  let view = link.get("day") ?? link.get("view");
+
+  // Upcoming starts tomorrow, so a day shared from it opens in today's Timeline once it's here, then on its archived
+  // page. A page that reloads itself after days away stays on Upcoming instead of leaving for the archive.
+  if (tab === "upcoming" && /^\d{4}-\d\d-\d\d$/.test(view) && !panels.has(`upcoming:${view}`)) {
+    const { path } = document.body.dataset;
+    const dayPath = `/${view.replaceAll("-", "/")}/`;
+    if (dayPath < path && !reloaded) {
+      link.delete("day");
+      link.set("tab", "timeline");
+      link.set("view", "all");
+      location.replace(`${dayPath}#${link}`);
+      return;
+    }
+    if (dayPath === path) [tab, view] = ["timeline", "all"];
+  }
+
+  const picked = { sport: link.get("sport") ?? "", league: link.get("league") ?? "", net: "" };
+  // A network that some list here has, though not always this one; the network row opens to show it.
+  const net = link.get("net");
+  if (net && $$("[data-net]").some((chip) => chip.dataset.net === net)) Object.assign(picked, { net, open: true });
+  if (tab in views) views[tab] = panels.has(`${tab}:${view}`) ? view : firstViews[tab];
+  if (tabs.includes(tab)) show(tab, picked);
+  else show("top");
+  save();
+}
+
 const header = document.querySelector(".site-header");
 
 document.addEventListener("click", (e) => {
@@ -197,7 +263,8 @@ document.addEventListener("click", (e) => {
     // Scrolled past the header: keep the tab bar pinned and start the new list at its top. Measured first, since
     // show() can briefly empty the page while it swaps panels, which pulls the scroll back to the top.
     const top = Math.min(scrollY, header.offsetTop + header.offsetHeight);
-    show(go.dataset.go, !go.dataset.go.includes(":"));
+    show(go.dataset.go);
+    save(!go.dataset.go.includes(":"));
     scrollTo(0, top);
     return;
   }
@@ -206,38 +273,63 @@ document.addEventListener("click", (e) => {
   const panel = e.target.closest(".panel");
   if (picks.has(panel) && e.target.closest(".sport-filter button, .reset, .empty button")) pick(panel, e.target);
 });
-addEventListener("popstate", () => show(pathTab(), false));
-show(pathTab(), false);
+// Back and Forward, or another # pasted into the address.
+addEventListener("popstate", () => route());
+route(performance.getEntriesByType("navigation")[0]?.type === "reload");
 
-// Native share sheet, else copy the link: the dated page for this list (body's data-path, /yyyy/mm/dd/,
-// on the homepage too) plus the card's #slug. That page is published with the homepage and stays up,
-// so the link opens the card today and after today, even when the slug's date is the next day
-// (a game after midnight ET). Sharing doesn't change this page's own URL.
-function shareGame(button) {
-  const card = button.closest(".game");
-  const url = `${location.origin}${document.body.dataset.path}#${card.dataset.slug}`;
-  if ("share" in navigator) return navigator.share({ title: card.querySelector(".title").textContent, url }).catch(() => {});
-  navigator.clipboard.writeText(url).then(() => {
+// Native share sheet, else copies the link and marks the button for a moment, else shows the link to copy by hand,
+// since an in-app browser can allow neither. Only a title goes with it: given a text too, an iPhone's Copy takes the
+// text and drops the link (webkit.org/b/203221).
+async function shareLink(button, title, url) {
+  try {
+    if ("share" in navigator) return await navigator.share({ title, url });
+    await navigator.clipboard.writeText(url);
     button.classList.add("copied");
     setTimeout(() => button.classList.remove("copied"), 1500);
-  });
+  } catch (e) {
+    // Not when the share sheet was closed without sharing (AbortError) or is already open (InvalidStateError).
+    if (e.name !== "AbortError" && e.name !== "InvalidStateError") prompt("Copy this link:", url);
+  }
 }
 
-// #slug opens the card's tab, scrolls to it and flashes it; a slug that isn't on this page does nothing.
+// The dated page for this list (body's data-path, /yyyy/mm/dd/, on the homepage too) plus the card's #slug.
+// That page is published with the homepage and stays up, so the link opens the card today and after today,
+// even when the slug's date is the next day (a game after midnight ET). Sharing doesn't change this page's own URL.
+function shareGame(button) {
+  const card = button.closest(".game");
+  shareLink(button, card.querySelector(".title").textContent, `${location.origin}${document.body.dataset.path}#${card.dataset.slug}`);
+}
+
+// The header button shares what's open, titled in words since every # gets the same link preview:
+// "NBA on ESPN · Mon, Dec 28". Upcoming always names its day, so the link still finds it once it's no longer first.
+function sharePage(button) {
+  const upcoming = document.body.dataset.tab === "upcoming";
+  const { sport, league, net } = openPicks();
+  let title = document.title;
+  if (upcoming || sport || net) {
+    const when = upcoming
+      ? new Date(`${views.upcoming}T12:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+      : document.querySelector("h1").innerText.trim();
+    title = `${league || sport || "All sports"}${net ? ` on ${net === "any" ? "TV" : net}` : ""} · ${when} — AndyTV Watchlist`;
+  }
+  shareLink(button, title, upcoming ? `${location.origin}/upcoming${fragment(true)}` : location.href);
+}
+document.getElementById("share-btn").addEventListener("click", (e) => sharePage(e.currentTarget));
+
+// #slug opens the card's tab, scrolls to it and flashes it; false when there's no such card on this page.
 function reveal() {
-  const slug = decodeURIComponent(location.hash.slice(1));
+  const slug = location.hash.slice(1);
   const card = slug && document.querySelector(`[data-slug="${CSS.escape(slug)}"]`);
-  if (!card) return;
-  show(card.closest(".panel").dataset.panel, false);
+  if (!card) return false;
+  show(card.closest(".panel").dataset.panel);
   card.classList.add("flash");
   card.addEventListener("animationend", () => card.classList.remove("flash"), { once: true });
   // Again after load, once the banner image above has shifted the layout.
   const center = () => card.scrollIntoView({ block: "center" });
   center();
   addEventListener("load", center, { once: true });
+  return true;
 }
-addEventListener("hashchange", reveal);
-reveal();
 
 // Scrolling and resizing (which includes a row or its panel being shown) update the row's edge fade.
 const resized = new ResizeObserver((entries) => entries.forEach((entry) => edge(entry.target)));
@@ -260,12 +352,6 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
   localStorage.setItem("andytv-theme", next);
   paintThemeColor();
 });
-
-const shareButton = document.getElementById("share-btn");
-if ("share" in navigator) {
-  shareButton.hidden = false;
-  shareButton.addEventListener("click", () => navigator.share({ title: document.title, url: location.href }).catch(() => {}));
-}
 
 // Mobile-only install button, once the deferred pwa-add-to-homescreen script has loaded.
 addEventListener("DOMContentLoaded", () => {

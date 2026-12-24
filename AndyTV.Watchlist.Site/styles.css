@@ -200,6 +200,11 @@ body {
   background: var(--surface-2);
 }
 
+/* Share, once its link is copied */
+.control-btn.copied {
+  color: var(--accent);
+}
+
 .control-btn svg {
   width: 18px;
   height: 18px;

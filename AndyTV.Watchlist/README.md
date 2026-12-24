@@ -31,6 +31,12 @@ the `/archive/` index, the About, Contact and Privacy pages (content in `assets/
 and dispatches the `publish-watchlist-site` workflow, which unzips it into the site and deploys. A deploy
 replaces the whole site, so every zip carries the full archive.
 
+The site's address follows what's open, so a refresh, a bookmark or the share button returns to it:
+`/timeline#view=all&net=ESPN`, `/upcoming#day=2026-12-28&sport=Basketball&league=NBA`, or on an archived page
+`/2026/12/28/#tab=timeline&view=all`. Once an Upcoming link's day arrives it opens in that day's Timeline, and afterwards
+on its archived page. A sport or league with no games that day falls back to All; a network stays, and the list says
+there's nothing on it.
+
 `INSTAGRAM_ACCESS_TOKEN` is only the seed: the function refreshes it on each post and keeps
 the current token in the private `andytv-watchlist-private` container. After setting a new
 seed token, delete `instagram-token.txt` from that container.

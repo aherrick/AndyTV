@@ -102,7 +102,7 @@ public static class SitePageRenderer
             <body data-path="{{ArchivePath(daily.TargetDate)}}"{{(nav is null ? "" : " data-archived")}}>
             <div class="top-controls">
             <button class="control-btn" id="install-btn" type="button" aria-label="Add to Home Screen" title="Add to Home Screen" hidden>{{Download}}</button>
-            <button class="control-btn" id="share-btn" type="button" aria-label="Share" hidden>{{Share}}</button>
+            <button class="control-btn" id="share-btn" type="button" aria-label="Share" title="Share">{{Share}}</button>
             <button class="control-btn" id="fx-toggle" type="button" aria-label="Pause or resume effects" title="Pause or resume effects" aria-pressed="false" hidden>{{Pause}}{{Play}}</button>
             <button class="control-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme">{{Sun}}{{Moon}}</button>
             </div>
@@ -392,7 +392,7 @@ public static class SitePageRenderer
 
         var chips = groups.Select(group =>
             $"""<button type="button" data-net="{E(group.Key)}">{E(group.Key)} <span class="count">{group.Count()}</span></button>""");
-        return $"""<div class="sport-filter network-filter" hidden><button type="button" class="active" data-net="">All networks <span class="count">{rows.Count}</span></button><button type="button" data-net="*">On TV <span class="count">{networks.Count(names => names.Length > 0)}</span></button>{string.Concat(chips)}</div>""";
+        return $"""<div class="sport-filter network-filter" hidden><button type="button" class="active" data-net="">All networks <span class="count">{rows.Count}</span></button><button type="button" data-net="any">On TV <span class="count">{networks.Count(names => names.Length > 0)}</span></button>{string.Concat(chips)}</div>""";
     }
 
     // The feed joins a game's networks with ", "; the ranker's text sometimes uses "/" instead.
