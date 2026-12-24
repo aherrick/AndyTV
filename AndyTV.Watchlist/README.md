@@ -37,11 +37,14 @@ replaces the whole site, so every zip carries the full archive.
 Under a matchup the site shows what ESPN calls the game, when it has a name: a bowl, a tournament, or a playoff round
 and its series state. It comes from the saved event's note, without the city a neutral site adds.
 
-The site's address follows what's open, so a refresh, a bookmark or the share button returns to it:
-`/timeline#view=all&net=ESPN`, `/upcoming#day=2026-12-28&sport=Basketball&league=NBA`, or on an archived page
-`/2026/12/28/#tab=timeline&view=all`. Once an Upcoming link's day arrives it opens in that day's Timeline, and afterwards
-on its archived page. A sport or league with no games that day falls back to All; a network stays, and the list says
-there's nothing on it.
+The site's address follows what's open, so a refresh or a bookmark returns to it: `/timeline#view=all&net=ESPN`,
+`/upcoming#day=2026-12-28&sport=Basketball&league=NBA`, or on an archived page `/2026/12/28/#tab=timeline&view=all`.
+Once an Upcoming link's day arrives it opens in that day's Timeline, and afterwards on its archived page. A sport or
+league with no games that day falls back to All; a network stays, and the list says there's nothing on it.
+
+The share button links a Weekend or filtered list on its archived page, like a shared game, so the link keeps showing
+that day. Unfiltered Top, Timeline and Plan link the live page. A share that goes through sends Google Analytics a
+`share` event: Content type is what was shared (`game`, or the tab) and Content ID is the link.
 
 `INSTAGRAM_ACCESS_TOKEN` is only the seed: the function refreshes it on each post and keeps
 the current token in the private `andytv-watchlist-private` container. After setting a new

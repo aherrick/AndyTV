@@ -194,14 +194,14 @@ function pick(panel, target) {
 // What's picked in the open list; nothing on a tab without chips.
 const openPicks = () => picks.get([...panels.values()].find((panel) => !panel.hidden)) ?? {};
 
-// The # part of an address: the open view or day and the picks, or "" for a tab as it first opens. An archived page
-// has no tab in its path, so that's here too. Upcoming's first day changes daily, so it's left out only while
-// nothing is picked on it; dated always names it.
-function fragment(dated) {
+// The # part of an address: the open view or day and the picks, or "" for a tab as it first opens. A dated page has no
+// tab in its path, so that's here too. Upcoming's first day changes daily, so it's left out only while nothing is
+// picked on it; a dated link always names it.
+function fragment(dated = archived) {
   const { tab } = document.body.dataset;
   const { sport, league, net } = openPicks();
   const link = new URLSearchParams();
-  if (archived && tab !== "top") link.set("tab", tab);
+  if (dated && tab !== "top" && tab !== "upcoming") link.set("tab", tab);
   if (views[tab] !== firstViews[tab] || (tab === "upcoming" && (dated || sport || net))) {
     link.set(tab === "upcoming" ? "day" : "view", views[tab]);
   }
@@ -212,9 +212,9 @@ function fragment(dated) {
   return text && `#${text}`;
 }
 
-// Puts what's open in the address, so a refresh, Back, a bookmark or a share returns to it. Only a tab switch adds a
-// Back step, and on an archived page, whose tabs share one path, not even that. Only the # changes with a pick:
-// Analytics counts any other change as a page view.
+// Puts what's open in the address, so a refresh, Back or a bookmark returns to it. Only a tab switch adds a Back step,
+// and on an archived page, whose tabs share one path, not even that. Only the # changes with a pick: Analytics counts
+// any other change as a page view.
 function save(push) {
   const { tab } = document.body.dataset;
   const path = archived ? location.pathname : tab === "top" ? "/" : `/${tab}`;
@@ -269,7 +269,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   const share = e.target.closest(".card-share");
-  if (share) return shareGame(share);
+  if (share) return shareGame(share, share.closest(".game"));
   const panel = e.target.closest(".panel");
   if (picks.has(panel) && e.target.closest(".sport-filter button, .reset, .empty button")) pick(panel, e.target);
 });
@@ -280,46 +280,58 @@ route(performance.getEntriesByType("navigation")[0]?.type === "reload");
 // Native share sheet, else copies the link and marks the button for a moment, else shows the link to copy by hand,
 // since an in-app browser can allow neither. Only a title goes with it: given a text too, an iPhone's Copy takes the
 // text and drops the link (webkit.org/b/203221).
-async function shareLink(button, title, url) {
+async function shareLink(button, type, title, url) {
   try {
-    if ("share" in navigator) return await navigator.share({ title, url });
-    await navigator.clipboard.writeText(url);
-    button.classList.add("copied");
-    setTimeout(() => button.classList.remove("copied"), 1500);
+    if ("share" in navigator) await navigator.share({ title, url });
+    else {
+      await navigator.clipboard.writeText(url);
+      button.classList.add("copied");
+      setTimeout(() => button.classList.remove("copied"), 1500);
+    }
   } catch (e) {
     // Not when the share sheet was closed without sharing (AbortError) or is already open (InvalidStateError).
     if (e.name !== "AbortError" && e.name !== "InvalidStateError") prompt("Copy this link:", url);
+    return;
   }
+  // Only a share that went through counts. These two fill Analytics' built-in Content type and Content ID.
+  gtag("event", "share", { content_type: type, content_id: url.slice(location.origin.length) });
 }
 
 // The dated page for this list (body's data-path, /yyyy/mm/dd/, on the homepage too) plus the card's #slug.
 // That page is published with the homepage and stays up, so the link opens the card today and after today,
 // even when the slug's date is the next day (a game after midnight ET). Sharing doesn't change this page's own URL.
-function shareGame(button) {
-  const card = button.closest(".game");
-  shareLink(button, card.querySelector(".title").textContent, `${location.origin}${document.body.dataset.path}#${card.dataset.slug}`);
+function shareGame(button, card) {
+  shareLink(button, "game", card.querySelector(".title").textContent, `${location.origin}${document.body.dataset.path}#${card.dataset.slug}`);
 }
 
-// The header button shares what's open, titled in words since every # gets the same link preview:
-// "NBA on ESPN · Mon, Dec 28". Upcoming always names its day, so the link still finds it once it's no longer first.
+// The header button shares the game the address opened, or else the open list. Upcoming, Weekend and filtered lists
+// belong to a day, so their links keep to it (Upcoming names its day, the rest use the dated page, as games do), and
+// their titles say what the # can't show in a link preview: "NBA on ESPN · Mon, Dec 28". Other lists link the live page.
 function sharePage(button) {
-  const upcoming = document.body.dataset.tab === "upcoming";
+  const card = linkedCard();
+  if (card) return shareGame(button, card);
+
+  const { tab, path } = document.body.dataset;
   const { sport, league, net } = openPicks();
-  let title = document.title;
-  if (upcoming || sport || net) {
-    const when = upcoming
-      ? new Date(`${views.upcoming}T12:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
-      : document.querySelector("h1").innerText.trim();
-    title = `${league || sport || "All sports"}${net ? ` on ${net === "any" ? "TV" : net}` : ""} · ${when} — AndyTV Watchlist`;
-  }
-  shareLink(button, title, upcoming ? `${location.origin}/upcoming${fragment(true)}` : location.href);
+  const upcoming = tab === "upcoming";
+  if (!upcoming && tab !== "weekend" && !sport && !net) return shareLink(button, tab, document.title, location.href);
+
+  const when = upcoming
+    ? new Date(`${views.upcoming}T12:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
+    : document.querySelector("h1").innerText.trim();
+  const title = `${league || sport || "All sports"}${net ? ` on ${net === "any" ? "TV" : net}` : ""} · ${when} — AndyTV Watchlist`;
+  shareLink(button, tab, title, `${location.origin}${upcoming ? "/upcoming" : path}${fragment(true)}`);
 }
 document.getElementById("share-btn").addEventListener("click", (e) => sharePage(e.currentTarget));
 
-// #slug opens the card's tab, scrolls to it and flashes it; false when there's no such card on this page.
+// The card the address names (#slug), if it's on this page.
+function linkedCard() {
+  return document.querySelector(`[data-slug="${CSS.escape(location.hash.slice(1))}"]`);
+}
+
+// Opens the linked card's tab, scrolls to it and flashes it; false when there isn't one.
 function reveal() {
-  const slug = location.hash.slice(1);
-  const card = slug && document.querySelector(`[data-slug="${CSS.escape(slug)}"]`);
+  const card = linkedCard();
   if (!card) return false;
   show(card.closest(".panel").dataset.panel);
   card.classList.add("flash");
