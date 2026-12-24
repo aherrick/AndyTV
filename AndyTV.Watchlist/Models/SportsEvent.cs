@@ -20,7 +20,8 @@ public sealed record SportsEvent(
     public string AwayAbbr { get; init; }
     public string HomeAbbr { get; init; }
 
-    // Round and series state, e.g. "ALDS - Game 5 · Series tied 2-2".
+    // Event name or round, series state and a neutral site's city, e.g. "ALDS - Game 5 · Series tied 2-2" or
+    // "Pop-Tarts Bowl · Orlando, FL".
     public string Note { get; init; }
 
     public bool NeutralSite { get; init; }

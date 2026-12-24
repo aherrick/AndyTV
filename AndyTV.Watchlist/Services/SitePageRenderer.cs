@@ -50,8 +50,8 @@ public static class SitePageRenderer
         List<string> tabs = [Tab("top", "Top", Trophy), Tab("timeline", "Timeline", Clock), Tab("plan", "Plan", Tv)];
         List<string> panels =
         [
-            Panel("top", chips + Picks(games, false) + Cards(games, false, all)),
-            Panel("timeline:top", Subtabs("timeline", "top") + chips + Rows(ByTime(games).ConvertAll(ToRow), false)),
+            Panel("top", chips + Picks(games, false) + Cards(games, daily.Events, false, all)),
+            Panel("timeline:top", Subtabs("timeline", "top") + chips + Rows(ByTime(games).ConvertAll(game => ToRow(game, daily.Events)), false)),
             AllPanel("timeline", schedule, false),
             Panel("plan", Plan(daily.Watchlist)),
         ];
@@ -65,8 +65,8 @@ public static class SitePageRenderer
             tabs.Add(Tab("weekend", "Weekend", Calendar));
             panels.AddRange(
             [
-                Panel("weekend:top", Subtabs("weekend", "top") + weekendChips + picks + Cards(weekendGames, true, all)),
-                Panel("weekend:timeline", Subtabs("weekend", "timeline") + weekendChips + picks + Cards(ByTime(weekendGames), true, all)),
+                Panel("weekend:top", Subtabs("weekend", "top") + weekendChips + picks + Cards(weekendGames, weekend.Events, true, all)),
+                Panel("weekend:timeline", Subtabs("weekend", "timeline") + weekendChips + picks + Cards(ByTime(weekendGames), weekend.Events, true, all)),
                 AllPanel("weekend", weekendSchedule, true),
             ]);
         }
@@ -345,7 +345,7 @@ public static class SitePageRenderer
                     // The feed often lacks a network or start time (golf, racing) the ranked game has.
                     var network = string.IsNullOrWhiteSpace(e.Network) ? game?.Network : e.Network;
                     var odds = game?.Betting is null ? SportsFormat.OddsParts(e.Betting, e.AwayAbbr, e.HomeAbbr) : SportsFormat.OddsParts(game);
-                    return new ScheduleRow(e.StartTimeIso ?? game?.StartTimeIso, e.Sport, e.League, e.Matchup, network, game?.Rank, odds);
+                    return new ScheduleRow(e.StartTimeIso ?? game?.StartTimeIso, e.Sport, e.League, e.Matchup, SportsFormat.Headline(e), network, game?.Rank, odds);
                 })
                 .OrderBy(row => row.Start ?? DateTimeOffset.MaxValue)
                 .ThenBy(row => row.Rank ?? int.MaxValue)
@@ -431,11 +431,12 @@ public static class SitePageRenderer
         return $"""<div class="top-picks"><h3 class="summary-title top-picks-title">⭐ Top Picks</h3><ul class="summary">{string.Concat(items)}</ul></div>""";
     }
 
-    private static string Cards(List<WatchlistGame> games, bool weekend, List<WatchlistGame> all) =>
-        $"""<ol class="games">{string.Concat(games.Select(game => Card(game, weekend, all)))}</ol>""";
+    private static string Cards(List<WatchlistGame> games, List<SportsEvent> events, bool weekend, List<WatchlistGame> all) =>
+        $"""<ol class="games">{string.Concat(games.Select(game => Card(game, events, weekend, all)))}</ol>""";
 
-    private static string Card(WatchlistGame game, bool weekend, List<WatchlistGame> all)
+    private static string Card(WatchlistGame game, List<SportsEvent> events, bool weekend, List<WatchlistGame> all)
     {
+        var headline = Headline(SportsFormat.Headline(events.FindGame(game.Matchup, game.StartTimeIso)));
         var network = string.IsNullOrWhiteSpace(game.Network) ? "" : $" · {Net(game.Network)}";
         var odds = Odds(SportsFormat.OddsParts(game));
         var share = $"""<button class="card-share" type="button" aria-label="Share {E(game.Matchup)}" title="Share">{Share}</button>""";
@@ -449,7 +450,7 @@ public static class SitePageRenderer
             ? ""
             : $"""<details class="sources"><summary>Sources {links.Count}</summary><div class="source-links">{string.Concat(links)}</div></details>""";
 
-        return $"""<li class="game" data-slug="{Slug(game, all)}" data-sport="{E(game.Sport)}" data-league="{E(game.League)}"><div class="rank">{game.Rank}</div><div class="body">{share}<div class="title">{E(game.Matchup)}</div><div class="meta">{Time(game.StartTimeIso, weekend)}{network} · {SportsFormat.Icon(game.Sport)} {E(game.League)}</div>{odds}<div class="desc">{E(game.Reason.Trim())}</div>{sources}</div></li>""";
+        return $"""<li class="game" data-slug="{Slug(game, all)}" data-sport="{E(game.Sport)}" data-league="{E(game.League)}"><div class="rank">{game.Rank}</div><div class="body">{share}<div class="title">{E(game.Matchup)}</div>{headline}<div class="meta">{Time(game.StartTimeIso, weekend)}{network} · {SportsFormat.Icon(game.Sport)} {E(game.League)}</div>{odds}<div class="desc">{E(game.Reason.Trim())}</div>{sources}</div></li>""";
     }
 
     // With tbd (Upcoming), a missing network reads TBD: days out, ESPN often hasn't listed one yet.
@@ -463,8 +464,12 @@ public static class SitePageRenderer
         var network = !string.IsNullOrWhiteSpace(row.Network) ? $"{Net(row.Network)} · " : tbd ? "TBD · " : "";
         var networks = Networks(row.Network);
         var nets = networks.Length == 0 ? "" : $" data-nets=\"{E(string.Join('|', networks))}\"";
-        return $"""<li data-sport="{E(row.Sport)}" data-league="{E(row.League)}"{nets}><div class="row-time">{day}{Time(row.Start)}</div><div class="row-body"><div class="row-game">{E(row.Matchup)}</div><div class="row-meta">{rank}{network}{SportsFormat.Icon(row.Sport)} {E(row.League)}</div>{Odds(row.Odds)}</div></li>""";
+        return $"""<li data-sport="{E(row.Sport)}" data-league="{E(row.League)}"{nets}><div class="row-time">{day}{Time(row.Start)}</div><div class="row-body"><div class="row-game">{E(row.Matchup)}</div>{Headline(row.Headline)}<div class="row-meta">{rank}{network}{SportsFormat.Icon(row.Sport)} {E(row.League)}</div>{Odds(row.Odds)}</div></li>""";
     }
+
+    // What ESPN calls the game, under its matchup on Top cards and Timeline rows; nothing for an ordinary game.
+    private static string Headline(string headline) =>
+        headline.Length == 0 ? "" : $"""<div class="headline">{E(headline)}</div>""";
 
     // Odds chips shared by Top cards and Timeline rows; nothing when there are no lines.
     private static string Odds(List<string> parts) =>
@@ -499,8 +504,8 @@ public static class SitePageRenderer
         return alternates.Count > 2 ? $"{text} · +{alternates.Count - 2} more" : text;
     }
 
-    private static ScheduleRow ToRow(WatchlistGame game) =>
-        new(game.StartTimeIso, game.Sport, game.League, game.Matchup, game.Network, game.Rank, SportsFormat.OddsParts(game));
+    private static ScheduleRow ToRow(WatchlistGame game, List<SportsEvent> events) =>
+        new(game.StartTimeIso, game.Sport, game.League, game.Matchup, SportsFormat.Headline(events.FindGame(game.Matchup, game.StartTimeIso)), game.Network, game.Rank, SportsFormat.OddsParts(game));
 
     private static List<WatchlistGame> ByTime(List<WatchlistGame> games) => [.. games.OrderBy(game => game.StartTimeIso)];
 
@@ -524,7 +529,7 @@ public static class SitePageRenderer
     private static string E(string value) => WebUtility.HtmlEncode(value);
 
     // One line in a Timeline list: a ranked game, or a feed event tagged with its rank when it has one.
-    private sealed record ScheduleRow(DateTimeOffset? Start, string Sport, string League, string Matchup, string Network, int? Rank, List<string> Odds);
+    private sealed record ScheduleRow(DateTimeOffset? Start, string Sport, string League, string Matchup, string Headline, string Network, int? Rank, List<string> Odds);
 
     // Deep-link slug, e.g. "indiana-vs-purdue-20261122"; a same-day rematch (doubleheader) adds its start time.
     private static string Slug(WatchlistGame game, List<WatchlistGame> all)

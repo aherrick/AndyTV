@@ -565,6 +565,12 @@ body {
   font-weight: 800;
 }
 
+/* What ESPN calls the game ("Pop-Tarts Bowl"), under the matchup on cards and rows */
+.headline {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .game .meta {
   margin: 2px 0 6px;
 

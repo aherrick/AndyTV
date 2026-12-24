@@ -34,6 +34,9 @@ the `/archive/` index, the About, Contact and Privacy pages (content in `assets/
 and dispatches the `publish-watchlist-site` workflow, which unzips it into the site and deploys. A deploy
 replaces the whole site, so every zip carries the full archive.
 
+Under a matchup the site shows what ESPN calls the game, when it has a name: a bowl, a tournament, or a playoff round
+and its series state. It comes from the saved event's note, without the city a neutral site adds.
+
 The site's address follows what's open, so a refresh, a bookmark or the share button returns to it:
 `/timeline#view=all&net=ESPN`, `/upcoming#day=2026-12-28&sport=Basketball&league=NBA`, or on an archived page
 `/2026/12/28/#tab=timeline&view=all`. Once an Upcoming link's day arrives it opens in that day's Timeline, and afterwards

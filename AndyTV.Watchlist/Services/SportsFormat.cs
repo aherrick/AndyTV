@@ -81,6 +81,14 @@ public static partial class SportsFormat
         return string.Join(" | ", parts);
     }
 
+    // What ESPN calls the game (a bowl, a tournament, a playoff round) and its series state, e.g. "Pop-Tarts Bowl" or
+    // "ALDS - Game 5 · Series tied 2-2"; "" for an ordinary game. A neutral site's note ends with its city, left off here.
+    public static string Headline(SportsEvent e)
+    {
+        string[] parts = e?.Note?.Split(" · ") ?? [];
+        return string.Join(" · ", e is { NeutralSite: true } ? parts.SkipLast(1) : parts);
+    }
+
     // "Friday, October 3" or "Saturday, October 4 – Sunday, October 5".
     public static string Dates(WatchlistKind kind, DateOnly runDate, string format = "dddd, MMMM d") =>
         string.Join(" – ", kind.Days(runDate).Select(day => day.ToString(format, CultureInfo.InvariantCulture)));
