@@ -43,6 +43,9 @@ internal sealed class PlayerForm : Form
     private Channel _current;
     private Channel _pending;
 
+    // The channel VLC was last told to open, set on the playback queue and read on VLC's threads.
+    private volatile Channel _opening;
+
     // Channel roots currently attached to the menu.
     private readonly List<ToolStripItem> _channelItems = [];
 
@@ -53,6 +56,7 @@ internal sealed class PlayerForm : Form
     private Form _toast;
     private DateTime _leftDown = DateTime.MinValue;
     private DateTime _rightDown = DateTime.MinValue;
+    private DateTime _wheelTurnEnds = DateTime.MinValue;
 
     // The half New Window put this window in, kept apart from fullscreen: a borderless half that
     // leaves fullscreen stays on its side with its border back.
@@ -61,6 +65,7 @@ internal sealed class PlayerForm : Form
 
     private const int LeftHoldSeconds = 1;
     private const int RightHoldSeconds = 5;
+    private const int WheelTurnMilliseconds = 600;
     private const int ChannelMenuPageSize = 250;
 
     // Some providers put a whole event description in the channel name, which stretches the menu across the screen.
@@ -216,13 +221,24 @@ internal sealed class PlayerForm : Form
         _rightDown = DateTime.MinValue;
     }
 
+    // One turn of the wheel is one channel, however many notches arrive: a mouse far from its receiver sends them late
+    // and in bunches, and counting each would skip past the next channel.
     private void OnVideoMouseWheel(object sender, MouseEventArgs e)
     {
+        if (DateTime.UtcNow < _wheelTurnEnds)
+        {
+            return;
+        }
+
         var direction = e.Delta > 0 ? 1 : -1;
         if (_recentService.GetRelative(_current?.Url, direction) is { } next)
         {
             Play(next);
+            // Named right away: a stream takes seconds to start, and silence invites another turn.
+            ShowChannelName(next);
         }
+        // Set last, so notches that queued up meanwhile are still part of this turn.
+        _wheelTurnEnds = DateTime.UtcNow.AddMilliseconds(WheelTurnMilliseconds);
     }
 
     private void OnFormKeyDown(object sender, KeyEventArgs e)
@@ -831,6 +847,7 @@ internal sealed class PlayerForm : Form
         }
 
         MediaStats stats = default;
+        var ended = false;
         RunPlayback(() =>
         {
             using var media = _mediaPlayer.Media;
@@ -838,13 +855,14 @@ internal sealed class PlayerForm : Form
             {
                 stats = media.Statistics;
             }
+            ended = _mediaPlayer.State is VLCState.Ended or VLCState.Error;
         });
         await _playback;
 
         if (
             !IsDisposed
             && current == _current
-            && (_videoLate || _healthMonitor.IsStalled(stats.PlayedAudioBuffers, stats.DisplayedPictures))
+            && (_videoLate || _healthMonitor.IsStalled(stats.PlayedAudioBuffers, stats.DisplayedPictures, ended))
         )
         {
             Logger.Warn($"[HEALTH] No playback progress, restarting {current.DisplayName}");
@@ -874,13 +892,19 @@ internal sealed class PlayerForm : Form
     {
         _current = channel;
         _pending = channel;
-        _healthMonitor.Reset();
         UpdateCursor();
         var bufferMilliseconds = _config.NetworkBufferMilliseconds;
         RunPlayback(() =>
         {
             _mediaPlayer.Stop();
+            // A newer pick (or the sleep timer) came while this one waited its turn, so don't open it just to close it.
+            if (channel != _current)
+            {
+                return;
+            }
             _videoLate = false;
+            _healthMonitor.Reset();
+            _opening = channel;
             using var media = new Media(_libVLC, new Uri(channel.Url));
             if (bufferMilliseconds is >= 0 and <= 60000)
             {
@@ -892,29 +916,30 @@ internal sealed class PlayerForm : Form
 
     private void OnPlaying(object sender, EventArgs e)
     {
-        if (_pending is not { } played)
-        {
-            return;
-        }
-        _pending = null;
-
         // Raised on a VLC thread.
+        var played = _opening;
         BeginInvoke(() => CommitRecent(played));
     }
 
     private void CommitRecent(Channel played)
     {
+        // Too late: a newer pick is connecting, and it isn't the one that started.
+        if (played != _pending)
+        {
+            return;
+        }
+        _pending = null;
         _recentService.AddOrPromote(played);
         UpdateCursor();
         RefreshRecent();
-        ShowNowPlaying(played.DisplayName);
+        ShowChannelName(played);
     }
 
-    // Brief "now playing" toast, replacing the previous one at each channel change.
-    private void ShowNowPlaying(string text)
+    // Brief toast when the wheel picks a channel and when one starts playing, replacing the one before.
+    private void ShowChannelName(Channel channel)
     {
         _toast?.Close();
-        var toast = _toast = Toast.Show(this, text);
+        var toast = _toast = Toast.Show(this, channel.DisplayName);
         toast.FormClosed += (_, _) =>
         {
             if (_toast == toast)

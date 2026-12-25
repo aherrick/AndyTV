@@ -24,7 +24,7 @@
 - **Right mouse:** click → open **Menu**; click and hold for **5 seconds** → **exit**
 - **Double-click:** toggle **fullscreen**, returning the window to where it was; a borderless side-by-side half gets its border back in the same half
 - **Esc:** leave **fullscreen**; when windowed, **exit**
-- **Scroll wheel:** cycle through **recent channels**
+- **Scroll wheel:** cycle through **recent channels**, one per turn of the wheel
 - **Menu → New Window:** launch a second instance snapped side-by-side: bordered halves with the taskbar showing, or borderless halves when fullscreen
 
 ## 📥 Download

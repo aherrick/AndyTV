@@ -17,13 +17,12 @@ static class Toast
             Padding = new Padding(30, 15, 30, 15),
         };
 
-        var toast = new Form
+        var toast = new ToastForm
         {
             FormBorderStyle = FormBorderStyle.None,
             StartPosition = FormStartPosition.Manual,
             BackColor = Color.White,
             ShowInTaskbar = false,
-            TopMost = true,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Opacity = 0.95,
@@ -53,5 +52,25 @@ static class Toast
         };
         toast.Show(owner);
         return toast;
+    }
+
+    // Leaves the keyboard and mouse to the player: with focus, or under the pointer, the toast would swallow Esc and
+    // the next turn of the wheel. It stays on top by style because setting TopMost takes focus.
+    private sealed class ToastForm : Form
+    {
+        private const int WS_EX_TOPMOST = 0x00000008;
+        private const int WS_EX_TRANSPARENT = 0x00000020;
+
+        protected override bool ShowWithoutActivation => true;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var createParams = base.CreateParams;
+                createParams.ExStyle |= WS_EX_TOPMOST | WS_EX_TRANSPARENT;
+                return createParams;
+            }
+        }
     }
 }

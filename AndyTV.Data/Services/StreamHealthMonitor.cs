@@ -17,8 +17,9 @@ public sealed class StreamHealthMonitor(int stallSeconds = 5, int startupSeconds
         _progressAt = DateTime.UtcNow;
     }
 
-    // Call about once a second with VLC's media statistics; true means restart the stream.
-    public bool IsStalled(int playedAudioBuffers, int displayedPictures)
+    // Call about once a second with VLC's media statistics; true means restart the stream. Once VLC has given up on
+    // a stream (ended), there's no startup left to wait for.
+    public bool IsStalled(int playedAudioBuffers, int displayedPictures, bool ended = false)
     {
         var progress = playedAudioBuffers > 0 ? playedAudioBuffers : displayedPictures;
         var now = DateTime.UtcNow;
@@ -28,7 +29,7 @@ public sealed class StreamHealthMonitor(int stallSeconds = 5, int startupSeconds
             _progressAt = now;
             return false;
         }
-        var limit = progress == 0 ? startupSeconds : stallSeconds;
+        var limit = progress == 0 && !ended ? startupSeconds : stallSeconds;
         return (now - _progressAt).TotalSeconds >= limit;
     }
 }
