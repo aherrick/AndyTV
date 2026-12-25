@@ -302,7 +302,7 @@ public static class SitePageRenderer
         );
 
     // One All-style panel per upcoming day behind a pill per day, with chips for only that day's sports, leagues and
-    // networks. A day with one sport gets no chips, and a day with no events says so.
+    // networks. A day with no events says so.
     private static IEnumerable<string> UpcomingPanels((DateOnly Day, List<SportsEvent> Events)[] days) =>
         days.Select(day =>
         {
@@ -310,9 +310,8 @@ public static class SitePageRenderer
                 $"""<button type="button"{(other.Day == day.Day ? " class=\"active\" aria-current=\"true\"" : "")} data-go="upcoming:{DayKey(other.Day)}"><small>{other.Day.ToString("ddd", CultureInfo.InvariantCulture)}</small>{other.Day.Day}</button>""");
             var line = $"""<div class="subtab-line day-line"><div class="subtabs days">{string.Concat(pills)}</div><button type="button" class="reset" hidden>{Undo}Reset</button></div>""";
             var schedule = Schedule(day.Events, []);
-            var sports = schedule.DistinctBy(row => row.Sport).Count();
-            var chips = sports < 2 ? "" : Chips(schedule.ConvertAll(row => (row.Sport, row.League)), NetworkChips(schedule));
-            var empty = sports == 0 ? """<p class="empty">No events scheduled for this day.</p>""" : """<p class="empty" hidden></p>""";
+            var chips = Chips(schedule.ConvertAll(row => (row.Sport, row.League)), NetworkChips(schedule));
+            var empty = schedule.Count == 0 ? """<p class="empty">No events scheduled for this day.</p>""" : """<p class="empty" hidden></p>""";
             return Panel($"upcoming:{DayKey(day.Day)}", line + chips + Rows(schedule, false, tbd: true) + empty);
         });
 
@@ -353,25 +352,23 @@ public static class SitePageRenderer
         ];
     }
 
-    // Sport chips for one list, most games first, each followed by a hidden league row when that sport
-    // spans 2+ leagues; omitted when the list has a single sport in a single league and no network row.
+    // Sport chips for one list, most games first, with the league row under them; "" for a list with no games.
     // A network row (the All lists) goes last, opened by a TV toggle at the start of the sport row: the row
     // scrolls sideways on a phone, so anything at its end would be off screen.
     private static string Chips(List<(string Sport, string League)> games, string networkRow = "")
     {
-        var groups = games.GroupBy(game => game.Sport).OrderByDescending(group => group.Count()).ToList();
-        var leagueRows = groups.ConvertAll(LeagueChips);
-        if (groups.Count < 2 && leagueRows.All(row => row.Length == 0) && networkRow.Length == 0)
+        if (games.Count == 0)
         {
             return "";
         }
 
+        var groups = games.GroupBy(game => game.Sport).OrderByDescending(group => group.Count()).ToList();
         var toggle = networkRow.Length == 0
             ? ""
             : $"""<button type="button" class="net-toggle" aria-expanded="false" aria-label="Filter by network">{Tv}<span class="net-word">Network</span>{Chevron}</button>""";
         var chips = groups.Select(group =>
             $"""<button type="button" data-filter="{E(group.Key)}"><span>{SportsFormat.Icon(group.Key)} {E(group.Key)}</span> <span class="count">{group.Count()}</span></button>""");
-        return $"""<div class="sport-filter">{toggle}<button type="button" class="active" data-filter=""><span class="all-label">All</span> <span class="count">{games.Count}</span></button>{string.Concat(chips)}</div>{string.Concat(leagueRows)}{networkRow}""";
+        return $"""<div class="sport-filter">{toggle}<button type="button" class="active" data-filter=""><span class="all-label">All</span> <span class="count">{games.Count}</span></button>{string.Concat(chips)}</div>{LeagueChips(groups, games.Count)}{networkRow}""";
     }
 
     // All networks, On TV (any network listed), then one chip per channel, most games first; "" when no row has a network.
@@ -401,21 +398,18 @@ public static class SitePageRenderer
             ? []
             : [.. network.Split([',', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct()];
 
-    private static string LeagueChips(IGrouping<string, (string Sport, string League)> sport)
+    // The league row always shows, even for a single league: every sport's leagues, or only the picked sport's (app.js
+    // hides the rest). A league carries its sport's icon because "NCAA" is both football and basketball.
+    private static string LeagueChips(List<IGrouping<string, (string Sport, string League)>> sports, int games)
     {
-        var leagues = sport
-            .Where(game => !string.IsNullOrWhiteSpace(game.League))
-            .GroupBy(game => game.League)
-            .OrderByDescending(group => group.Count())
-            .ToList();
-        if (leagues.Count < 2)
-        {
-            return "";
-        }
-
-        var chips = leagues.Select(group =>
-            $"""<button type="button" data-league="{E(group.Key)}">{E(group.Key)} <span class="count">{group.Count()}</span></button>""");
-        return $"""<div class="sport-filter league-filter" data-for="{E(sport.Key)}" hidden><button type="button" class="active" data-league="">All {E(sport.Key)} <span class="count">{sport.Count()}</span></button>{string.Concat(chips)}</div>""";
+        var chips = sports.SelectMany(sport =>
+            sport
+                .Where(game => !string.IsNullOrWhiteSpace(game.League))
+                .GroupBy(game => game.League)
+                .OrderByDescending(group => group.Count())
+                .Select(group =>
+                    $"""<button type="button" data-for="{E(sport.Key)}" data-league="{E(group.Key)}">{SportsFormat.Icon(sport.Key)} {E(group.Key)} <span class="count">{group.Count()}</span></button>"""));
+        return $"""<div class="sport-filter league-filter"><button type="button" class="active" data-league=""><span class="all-leagues">All leagues</span> <span class="count">{games}</span></button>{string.Concat(chips)}</div>""";
     }
 
     private static string Picks(List<WatchlistGame> games, bool weekend)

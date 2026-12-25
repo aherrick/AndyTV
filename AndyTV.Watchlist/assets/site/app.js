@@ -64,8 +64,8 @@ function resetUnavailable(panel, s, link) {
 }
 
 // Shows the items that match the panel's picks, then recounts each chip row for the other picks: sports and
-// leagues within the picked network, networks within the picked sport and league. A league row shows under
-// its sport chip when that sport spans 2+ leagues; the network row (All lists only) opens from the TV toggle.
+// leagues within the picked network, networks within the picked sport and league. The league row always shows, with
+// only the picked sport's leagues; the network row (All lists only) opens from the TV toggle.
 function update(panel) {
   const s = picks.get(panel);
   const items = itemsIn(panel);
@@ -90,15 +90,13 @@ function update(panel) {
     const sport = chip.dataset.filter;
     set(chip, onNetItems.filter((item) => sport === "" || item.sport === sport).length, sport === s.sport);
   }
-  for (const row of $$(".league-filter", panel)) {
-    row.hidden = row.dataset.for !== s.sport;
-    if (row.hidden) row.scrollLeft = 0;
-    for (const chip of $$("[data-league]", row)) {
-      const league = chip.dataset.league;
-      const count = onNetItems.filter((item) => item.sport === row.dataset.for && (league === "" || item.league === league)).length;
-      set(chip, count, league === s.league);
-    }
+  // The row's All chip has no sport of its own, so it goes by the picked one.
+  for (const chip of $$(".league-filter button", panel)) {
+    const { for: sport = s.sport, league } = chip.dataset;
+    chip.hidden = s.sport !== "" && sport !== s.sport;
+    set(chip, onNetItems.filter((item) => inSport(item, { sport, league })).length, sport === s.sport && league === s.league);
   }
+  panel.querySelector(".all-leagues").textContent = `All ${s.sport || "leagues"}`;
 
   const networkRow = panel.querySelector(".network-filter");
   if (networkRow) {
@@ -167,13 +165,18 @@ function bringIn(row) {
 
 function pick(panel, target) {
   const s = picks.get(panel);
+  const { sport } = s;
   const sportChip = target.closest("[data-filter]");
   if (sportChip) {
     s.sport = sportChip.dataset.filter;
     s.league = "";
   }
+  // With every sport's leagues showing, a league picks its sport too.
   const leagueChip = target.closest(".league-filter [data-league]");
-  if (leagueChip) s.league = leagueChip.dataset.league;
+  if (leagueChip) {
+    s.league = leagueChip.dataset.league;
+    s.sport = leagueChip.dataset.for ?? s.sport;
+  }
   // Tapping the picked network again clears it.
   const netChip = target.closest("[data-net]");
   if (netChip) s.net = netChip.dataset.net === s.net ? "" : netChip.dataset.net;
@@ -188,6 +191,11 @@ function pick(panel, target) {
     panel.querySelector('[data-filter=""]').focus({ preventScroll: true });
   }
   update(panel);
+  // A new sport changes what's in the league row, and one picked by its league may be off screen in the sport row.
+  if (s.sport !== sport) {
+    bringIn(panel.querySelector(".league-filter"));
+    if (leagueChip) bringIn(panel.querySelector(".sport-filter"));
+  }
   save();
 }
 

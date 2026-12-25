@@ -301,7 +301,7 @@ body {
   opacity: 0.7;
 }
 
-/* League chips: a smaller, outlined second row under the picked sport */
+/* League chips: a smaller, outlined second row under the sports */
 .league-filter {
   gap: 6px;
   margin-top: -8px;
