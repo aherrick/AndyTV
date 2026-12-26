@@ -1,26 +1,29 @@
-name: ios
+name: ios-testflight
 
 on:
-  workflow_run:
-    workflows: ["ios-dev-push"]
-    types: [completed]
+  push:
+    branches: [ main ]
+    # Most pushes here are for the other apps, and every run uploads a TestFlight build.
+    paths:
+      - AndyTV.Maui/**
+      - AndyTV.Data/**
+      - .github/workflows/ios.yml
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A new push cancels the previous TestFlight pipeline.
+concurrency:
+  group: andytv-ios-testflight
+  cancel-in-progress: true
+
 env:
-  APP_NAME: AndyTV
-  CSPROJ_PATH: ./AndyTV.Maui/AndyTV.Maui.csproj
   BUNDLE_ID: com.ajh.AndyTV
-  CODESIGN_KEY: "Apple Distribution: Andrew Herrick (55P33KNTP3)"
-  CODESIGN_PROVISION: "AndyTV"
-  IPA_NAME: AndyTV.Maui.ipa
-  VERSION: 1.0.${{ github.run_number }}
-  STATIC_URL: "https://andytvstorage.z19.web.core.windows.net"
-  AZURE_STORAGE_ACCOUNT: "andytvstorage"
+  IPA_PATH: ${{ github.workspace }}/andytv.ipa
 
 jobs:
-  build-ios-adhoc:
-    # workflow_run fires on failure too; only ship builds from a green ios-dev-push
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+  ios:
     runs-on: [self-hosted, ajmacmini]
 
     steps:
@@ -35,48 +38,46 @@ jobs:
       - name: Install MAUI
         run: dotnet workload install maui
 
+      # The certificate expires 2027-03-29, and the "AndyTV App Store" profile has to be made with that one.
+      # The self-hosted Mac keeps state between runs, so remove a temp keychain left by an interrupted run.
+      # Other apps build on the same Mac, so this keychain gets its own name.
+      - name: Remove leftover keychain
+        run: security delete-keychain andytv-signing.keychain || true
+
       - name: Install Apple certificate
-        uses: apple-actions/import-codesign-certs@v7
+        uses: apple-actions/import-codesign-certs@v7.2.0
         with:
+          keychain: andytv-signing
           p12-file-base64: ${{ secrets.CERTIFICATES_P12_BASE64 }}
           p12-password: ${{ secrets.CERTIFICATES_P12_PASSWORD }}
 
-      - name: Download provisioning profile (Ad Hoc)
-        uses: apple-actions/download-provisioning-profiles@v6
+      - name: Download provisioning profile
+        uses: apple-actions/download-provisioning-profiles@v7.1.0
         with:
           bundle-id: ${{ env.BUNDLE_ID }}
-          profile-type: IOS_APP_ADHOC
+          profile-type: IOS_APP_STORE
           issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
           api-key-id: ${{ secrets.APPSTORE_KEY_ID }}
           api-private-key: ${{ secrets.APPSTORE_PRIVATE_KEY }}
 
-      - name: Build iOS IPA (Ad Hoc)
-        run: |
-          dotnet publish ${{ env.CSPROJ_PATH }} \
-            -f net11.0-ios \
-            -c Release \
-            -r ios-arm64 \
-            -p:ApplicationVersion=${{ env.VERSION }} \
-            -p:ApplicationDisplayVersion=${{ env.VERSION }} \
-            -p:CodesignKey="${{ env.CODESIGN_KEY }}" \
-            -p:CodesignProvision="${{ env.CODESIGN_PROVISION }}" \
-            -o publishapp
+      # The run number is the build number, and App Store Connect already has builds up to 19, so keep this file's name:
+      # a renamed workflow starts again at 1. The attempt keeps the number unique on a re-run.
+      - name: Publish signed app
+        run: >
+          dotnet publish AndyTV.Maui/AndyTV.Maui.csproj
+          -f net11.0-ios -c Release -r ios-arm64
+          -p:CodesignKey=6BB6548F6D4F4832559047CE1010E81FF3F2C0C5
+          -p:CodesignProvision="AndyTV App Store"
+          -p:ApplicationVersion=${{ github.run_number }}.${{ github.run_attempt }}
+          -p:IpaPackagePath="$IPA_PATH"
 
-      - name: Upload to Azure & Generate OTA Install
-        id: ota
-        uses: aherrick/ios-adhoc-ota@main
+      - name: Upload to TestFlight
+        uses: apple-actions/upload-testflight-build@v5.9.0
         with:
-          app_name: ${{ env.APP_NAME }}
-          bundle_id: ${{ env.BUNDLE_ID }}
-          version: ${{ env.VERSION }}
-          ipa_name: ${{ env.IPA_NAME }}
-          ipa_path: publishapp/${{ env.IPA_NAME }}
-          static_url: ${{ env.STATIC_URL }}
-          azure_storage_account: ${{ env.AZURE_STORAGE_ACCOUNT }}
-          azure_storage_key: ${{ secrets.AZURE_STORAGE_KEY }}
-
-      - name: Show install URLs
-        run: |
-          echo "Landing page:  ${{ steps.ota.outputs.landing_page_url }}"
-          echo "Manifest:      ${{ steps.ota.outputs.manifest_url }}"
-          echo "IPA:           ${{ steps.ota.outputs.ipa_url }}"
+          app-path: ${{ env.IPA_PATH }}
+          issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ secrets.APPSTORE_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          # The AndyTV group gets every build by itself, so there is nothing to wait for. Waiting also requires the
+          # Test Information page to be filled in, which only external testers need.
+          wait-for-processing: false

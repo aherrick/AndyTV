@@ -32,7 +32,7 @@ public partial class SettingsViewModel(
 
     public static string[] QualityOptions { get; } = ["240", "320", "480", "576", "720"];
 
-    public static string AppVersion => $"v{AppInfo.Current.VersionString}";
+    public static string AppVersion => $"v{AppInfo.Current.VersionString} ({AppInfo.Current.BuildString})";
 
     public ObservableCollection<Playlist> Playlists { get; } = [];
 

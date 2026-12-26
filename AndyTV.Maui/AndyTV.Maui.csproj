@@ -37,8 +37,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.png" />
+		<!-- App Icon: the picture is see-through around the TV, which App Store Connect rejects, so it gets a background. -->
+		<MauiIcon Include="Resources\AppIcon\appicon.png" Color="#12326B" />
 
 		<!-- Splash Screen: iOS draws the image at BaseSize points without scaling, so without it the 1254px source fills and crops the screen. -->
 		<MauiSplashScreen Include="Resources\AppIcon\appicon.png" Color="#000000" BaseSize="200,200" />
