@@ -5,6 +5,8 @@ using AndyTV.Maui.Views;
 using CommunityToolkit.Maui;
 using LibVLCSharp.MAUI;
 using LibVLCSharp.Shared;
+using Microsoft.Maui.Handlers;
+using UIKit;
 
 namespace AndyTV.Maui;
 
@@ -43,6 +45,10 @@ public static class MauiProgram
         builder.Services.AddTransient<SettingsPage>();
         builder.Services.AddTransient<ChannelsPage>();
         builder.Services.AddTransient<FavoritesPage>();
+
+        // Each text box already has a border of its own; without this, iOS draws a second one inside it.
+        EntryHandler.Mapper.AppendToMapping("NoBorder", (handler, _) => handler.PlatformView.BorderStyle = UITextBorderStyle.None);
+        PickerHandler.Mapper.AppendToMapping("NoBorder", (handler, _) => handler.PlatformView.BorderStyle = UITextBorderStyle.None);
 
         return builder.Build();
     }

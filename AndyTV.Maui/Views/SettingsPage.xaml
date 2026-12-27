@@ -136,6 +136,7 @@
                                 VerticalOptions="Center" />
                             <ImageButton
                                 Grid.Column="4"
+                                Aspect="Center"
                                 BackgroundColor="Transparent"
                                 Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SettingsViewModel}}, Path=DeleteCommand}"
                                 CommandParameter="{Binding .}"
