@@ -107,7 +107,7 @@ public static class SitePageRenderer
             <button class="control-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme">{{Sun}}{{Moon}}</button>
             </div>
             <header class="site-header">
-            <img class="banner" src="/img/andytvwatchlist_header3.png" alt="AndyTV Watchlist">
+            <img class="banner" src="/img/header.webp" alt="AndyTV Watchlist">
             <h1>{{date}}</h1>
             <p class="times-note">All times ET</p>{{(nav is null ? "" : ArchiveLinks(daily.TargetDate, nav))}}
             </header>
@@ -255,7 +255,7 @@ public static class SitePageRenderer
             <meta property="og:title" content="{E(title)}">
             <meta property="og:description" content="{E(description)}">
             <meta property="og:url" content="{Site}{path}">
-            <meta property="og:image" content="{Site}/img/andytvwatchlist_header3.png">
+            <meta property="og:image" content="{Site}/img/og.jpg">
             <meta name="twitter:card" content="summary_large_image">
             <link rel="stylesheet" href="/styles.css">
             </head>

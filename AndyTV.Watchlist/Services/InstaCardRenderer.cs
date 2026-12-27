@@ -13,7 +13,7 @@ public static class InstaCardRenderer
 
     // Hosted URL keeps the HTML small so Cloudflare Browser Rendering doesn't 422 on a huge inline image.
     private const string Header =
-        "<img class=\"banner\" src=\"https://andytv.today/img/andytvwatchlist_header3.png\">";
+        "<img class=\"banner\" src=\"https://andytv.today/img/header.webp\">";
 
     public static IReadOnlyList<InstaCard> Render(DailyWatchlist watchlist, WatchlistKind kind, DateOnly targetDate)
     {

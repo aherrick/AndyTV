@@ -23,11 +23,15 @@
     {
       "route": "/contact",
       "rewrite": "/contact.html"
+    },
+    {
+      "route": "/img/andytvwatchlist_header3.png",
+      "rewrite": "/img/header.webp"
     }
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/styles.css", "/*.json", "/*.txt", "/*.html", "/*.webmanifest", "/*.ico", "/*.png", "/20*", "/archive*"]
+    "exclude": ["/styles.css", "/*.json", "/*.txt", "/*.html", "/*.webmanifest", "/*.ico", "/*.{png,webp,jpg}", "/20*", "/archive*"]
   },
   "mimeTypes": {
     ".webmanifest": "application/manifest+json",
