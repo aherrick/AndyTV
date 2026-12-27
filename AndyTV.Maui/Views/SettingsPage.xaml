@@ -6,12 +6,17 @@
     xmlns:models="clr-namespace:AndyTV.Data.Models;assembly=AndyTV.Data"
     xmlns:vm="clr-namespace:AndyTV.Maui.ViewModels"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-    xmlns:sfListView="clr-namespace:Syncfusion.Maui.ListView;assembly=Syncfusion.Maui.ListView"
     Title="Settings"
     x:DataType="vm:SettingsViewModel">
 
     <ContentPage.Resources>
         <toolkit:InvertedBoolConverter x:Key="InvertedBoolConverter" />
+        <toolkit:MathExpressionConverter x:Key="MathExpressionConverter" />
+        <Style x:Key="PageLink" TargetType="Label">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="12" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+        </Style>
     </ContentPage.Resources>
 
     <ScrollView>
@@ -47,7 +52,7 @@
                 BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceRaisedLight}, Dark={StaticResource SurfaceRaisedDark}}"
                 Padding="10,0">
                 <Entry
-                    Placeholder="https://example.com/playlist.m3u or C:\Playlists\tv.m3u"
+                    Placeholder="https://example.com/playlist.m3u"
                     Text="{Binding PlaylistUrl}"
                     BackgroundColor="Transparent"
                     FontSize="15" />
@@ -78,36 +83,33 @@
                 Margin="0,0,0,4" />
         </VerticalStackLayout>
 
-        <!--  Playlist List (drag to reorder)  -->
-        <sfListView:SfListView
-            x:Name="playlistListView"
+        <!--  Playlist List (hold a row, then drag to reorder). Tall enough for every 62-high row, so only the page scrolls.  -->
+        <CollectionView
             Grid.Row="1"
             Margin="0,8,0,0"
+            HeightRequest="{Binding Playlists.Count, Converter={StaticResource MathExpressionConverter}, ConverterParameter='x*62'}"
             ItemsSource="{Binding Playlists}"
-            ItemSize="62"
-            DragStartMode="OnDragIndicator"
+            CanReorderItems="True"
+            ReorderCompleted="OnPlaylistsReordered"
             SelectionMode="None">
-            <sfListView:SfListView.ItemTemplate>
+            <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:Playlist">
                     <Border
+                        HeightRequest="54"
                         Margin="0,4"
                         Padding="12,10"
                         StrokeShape="RoundRectangle 8"
                         Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
                         BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceRaisedLight}, Dark={StaticResource SurfaceRaisedDark}}">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-                            <sfListView:DragIndicatorView
+                            <Label
                                 Grid.Column="0"
-                                ListView="{x:Reference playlistListView}"
-                                VerticalOptions="Center"
-                                Margin="0,0,12,0">
-                                <Label
-                                    FontFamily="FontAwesomeSolid"
-                                    Text="&#xf58e;"
-                                    FontSize="18"
-                                    TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
-                                    VerticalOptions="Center" />
-                            </sfListView:DragIndicatorView>
+                                Margin="0,0,12,0"
+                                FontFamily="FontAwesomeSolid"
+                                Text="&#xf58e;"
+                                FontSize="18"
+                                TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
+                                VerticalOptions="Center" />
                             <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
                                 <Label
                                     FontAttributes="Bold"
@@ -150,8 +152,8 @@
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </sfListView:SfListView.ItemTemplate>
-        </sfListView:SfListView>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
 
         <!--  Local Streaming Config  -->
         <VerticalStackLayout Grid.Row="2" Spacing="12" Margin="0,14,0,0">
@@ -166,7 +168,7 @@
                 Margin="0,4,0,0" />
 
             <Label
-                Text="Used whenever Tailscale is connected on this phone."
+                Text="Used whenever Tailscale is connected on this device."
                 FontSize="13"
                 TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
 
@@ -195,13 +197,31 @@
             </Border>
         </VerticalStackLayout>
 
-        <Label
-            Grid.Row="3"
-            HorizontalOptions="Center"
-            Margin="0,10,0,0"
-            Text="{x:Static vm:SettingsViewModel.AppVersion}"
-            TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}"
-            FontSize="12" />
+        <VerticalStackLayout Grid.Row="3" Margin="0,10,0,0" HorizontalOptions="Center">
+            <HorizontalStackLayout>
+                <Label Style="{StaticResource PageLink}" Text="Support">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenPageCommand}" CommandParameter="support" />
+                    </Label.GestureRecognizers>
+                </Label>
+                <Label Style="{StaticResource PageLink}" Text="Privacy Policy">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenPageCommand}" CommandParameter="privacy" />
+                    </Label.GestureRecognizers>
+                </Label>
+                <Label Style="{StaticResource PageLink}" Text="Terms of Use">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding OpenPageCommand}" CommandParameter="terms" />
+                    </Label.GestureRecognizers>
+                </Label>
+            </HorizontalStackLayout>
+
+            <Label
+                HorizontalOptions="Center"
+                Text="{x:Static vm:SettingsViewModel.AppVersion}"
+                TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}"
+                FontSize="12" />
+        </VerticalStackLayout>
     </Grid>
     </ScrollView>
 </ContentPage>

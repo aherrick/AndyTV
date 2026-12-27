@@ -1,6 +1,5 @@
 using AndyTV.Data.Models;
 using AndyTV.Maui.ViewModels;
-using Syncfusion.Maui.ListView;
 
 namespace AndyTV.Maui.Views;
 
@@ -12,17 +11,9 @@ public partial class SettingsPage : ContentPage
     {
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
-
-        playlistListView.ItemDragging += OnItemDragging;
     }
 
-    private void OnItemDragging(object _, ItemDraggingEventArgs e)
-    {
-        if (e.Action == DragAction.Drop)
-        {
-            _viewModel.SaveCurrentOrder();
-        }
-    }
+    private void OnPlaylistsReordered(object sender, EventArgs e) => _viewModel.SaveCurrentOrder();
 
     private void OnSearchOnlyToggled(object sender, ToggledEventArgs e)
     {

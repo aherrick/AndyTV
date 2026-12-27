@@ -6,8 +6,6 @@
     xmlns:models="clr-namespace:AndyTV.Data.Models;assembly=AndyTV.Data"
     xmlns:vm="clr-namespace:AndyTV.Maui.ViewModels"
     xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-    xmlns:sfListView="clr-namespace:Syncfusion.Maui.ListView;assembly=Syncfusion.Maui.ListView"
-    xmlns:sfDataSource="clr-namespace:Syncfusion.Maui.DataSource;assembly=Syncfusion.Maui.DataSource"
     Title="Channels"
     x:DataType="vm:ChannelsViewModel">
 
@@ -55,34 +53,28 @@
             IsVisible="{Binding SearchOnlyStatus, Converter={StaticResource IsStringNotNullOrEmptyConverter}}"
             TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}" />
 
-        <!-- Pull-to-refresh wrapping Syncfusion ListView -->
+        <!-- Tapping a heading shows or hides its channels. The default scroll mode would jump to the top each time. -->
         <RefreshView
             Grid.Row="2"
             Command="{Binding LoadChannelsCommand}"
             IsRefreshing="{Binding IsRefreshing}">
-        <sfListView:SfListView
-            x:Name="channelListView"
-            ItemsSource="{Binding Channels}"
-            ItemSize="62"
-            GroupHeaderSize="40"
+        <CollectionView
+            ItemsSource="{Binding Groups}"
+            IsGrouped="True"
+            ItemsUpdatingScrollMode="KeepScrollOffset"
             Margin="8,0,8,8"
-            AllowGroupExpandCollapse="True"
             SelectionMode="None">
 
-            <sfListView:SfListView.DataSource>
-                <sfDataSource:DataSource>
-                    <sfDataSource:DataSource.GroupDescriptors>
-                        <sfDataSource:GroupDescriptor PropertyName="Category" />
-                    </sfDataSource:DataSource.GroupDescriptors>
-                </sfDataSource:DataSource>
-            </sfListView:SfListView.DataSource>
-
-            <sfListView:SfListView.GroupHeaderTemplate>
-                <DataTemplate x:DataType="{x:Null}">
+            <CollectionView.GroupHeaderTemplate>
+                <DataTemplate x:DataType="vm:ChannelGroup">
                     <Grid
+                        HeightRequest="40"
                         Padding="10,6"
                         BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
                         ColumnDefinitions="Auto,*,Auto">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding ToggleCommand}" />
+                        </Grid.GestureRecognizers>
                         <Label
                             Grid.Column="0"
                             FontFamily="FontAwesomeSolid"
@@ -97,21 +89,22 @@
                             FontSize="13"
                             TextColor="{AppThemeBinding Light={StaticResource Gray900}, Dark={StaticResource White}}"
                             VerticalOptions="Center"
-                            Text="{Binding Key}" />
+                            Text="{Binding Name}" />
                         <Label
                             Grid.Column="2"
                             FontSize="12"
                             TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}"
                             VerticalOptions="Center"
                             Margin="8,0,4,0"
-                            Text="{Binding Count, StringFormat='{0} channels'}" />
+                            Text="{Binding ChannelCount, StringFormat='{0} channels'}" />
                     </Grid>
                 </DataTemplate>
-            </sfListView:SfListView.GroupHeaderTemplate>
+            </CollectionView.GroupHeaderTemplate>
 
-            <sfListView:SfListView.ItemTemplate>
+            <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:Channel">
                     <Border
+                        HeightRequest="56"
                         Margin="0,3"
                         Padding="10,6"
                         StrokeShape="RoundRectangle 8"
@@ -170,8 +163,8 @@
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </sfListView:SfListView.ItemTemplate>
-        </sfListView:SfListView>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
         </RefreshView>
     </Grid>
 </ContentPage>

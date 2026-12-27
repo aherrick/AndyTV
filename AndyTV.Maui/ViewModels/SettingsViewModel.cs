@@ -88,7 +88,7 @@ public partial class SettingsViewModel(
         {
             await Shell.Current.DisplayAlertAsync(
                 "Error",
-                "Please enter both a name and an M3U source.",
+                "Please enter both a name and an M3U link.",
                 "OK"
             );
             return;
@@ -130,6 +130,11 @@ public partial class SettingsViewModel(
         playlist.ShowInMenu = !searchOnly;
         SaveCurrentOrder();
     }
+
+    // One of the app's pages on the website: support, privacy or terms.
+    [RelayCommand]
+    private async Task OpenPage(string page) =>
+        await Browser.Default.OpenAsync($"https://andrewherrick.com/andytv/{page}/");
 
     [RelayCommand]
     private async Task Delete(Playlist playlist)

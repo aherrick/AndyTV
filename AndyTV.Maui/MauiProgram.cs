@@ -5,7 +5,6 @@ using AndyTV.Maui.Views;
 using CommunityToolkit.Maui;
 using LibVLCSharp.MAUI;
 using LibVLCSharp.Shared;
-using Syncfusion.Maui.Core.Hosting;
 
 namespace AndyTV.Maui;
 
@@ -18,7 +17,6 @@ public static class MauiProgram
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
             .UseLibVLCSharp()
-            .ConfigureSyncfusionCore()
             .ConfigureMauiHandlers(handlers => handlers.AddHandler<AirPlayButton, AirPlayButtonHandler>())
             .ConfigureFonts(fonts =>
             {

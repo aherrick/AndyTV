@@ -34,14 +34,14 @@ public partial class ChannelsViewModel(
     private const int MaxSearchResults = 500;
 
     // Shown when not searching; search also covers search-only playlists (e.g. huge VOD lists).
-    private List<Channel> _listChannels = [];
+    private List<ChannelGroup> _listGroups = [];
     private List<Channel> _recentChannels = [];
     private int _searchVersion;
     private bool _hasLoaded;
 
     // Swapped as a whole list so the grouped list view refreshes once instead of per item.
     [ObservableProperty]
-    public partial List<Channel> Channels { get; set; }
+    public partial List<ChannelGroup> Groups { get; set; }
 
     // One line per search-only playlist still loading or failed; loaded ones just show up in search.
     [ObservableProperty]
@@ -49,7 +49,7 @@ public partial class ChannelsViewModel(
 
     public async Task EnsureChannelsLoaded()
     {
-        if (_hasLoaded && _listChannels.Count > 0)
+        if (_hasLoaded && _listGroups.Count > 0)
         {
             return;
         }
@@ -80,7 +80,7 @@ public partial class ChannelsViewModel(
         var version = ++_searchVersion;
         if (string.IsNullOrWhiteSpace(text) || text.Trim().Length < 2)
         {
-            Channels = _listChannels;
+            Groups = _listGroups;
             return;
         }
 
@@ -93,14 +93,15 @@ public partial class ChannelsViewModel(
         // Read live so search-only playlists still loading in the background get picked up.
         var source = _recentChannels.Concat(playlistService.PlaylistChannels.SelectMany(x => x.Channels));
         var results = await Task.Run(() =>
-            source
-                .Where(c => c.Name?.Contains(text, StringComparison.OrdinalIgnoreCase) == true)
-                .Take(MaxSearchResults)
-                .ToList()
+            ChannelGroup.ByCategory(
+                source
+                    .Where(c => c.Name?.Contains(text, StringComparison.OrdinalIgnoreCase) == true)
+                    .Take(MaxSearchResults)
+            )
         );
         if (version == _searchVersion)
         {
-            Channels = results;
+            Groups = results;
         }
     }
 
@@ -112,13 +113,13 @@ public partial class ChannelsViewModel(
             ch.Category = "Recent";
         }
 
-        _listChannels =
-        [
-            .. _recentChannels,
-            .. playlistService.PlaylistChannels.Where(x => x.Playlist.ShowInMenu).SelectMany(x => x.Channels),
-        ];
+        _listGroups = ChannelGroup.ByCategory(
+            _recentChannels.Concat(
+                playlistService.PlaylistChannels.Where(x => x.Playlist.ShowInMenu).SelectMany(x => x.Channels)
+            )
+        );
         SearchText = string.Empty;
-        Channels = _listChannels;
+        Groups = _listGroups;
         SearchOnlyStatus = BuildSearchOnlyStatus();
         _hasLoaded = true;
     }
@@ -162,7 +163,7 @@ public partial class ChannelsViewModel(
             var searchOnlyLoaded = await Task.Run(() => playlistService.RefreshMenuChannelsFirst());
             Populate();
             _ = UpdateWhenSearchOnlyLoaded(searchOnlyLoaded);
-            await Toast.Make($"Loaded {_listChannels.Count} channels").Show();
+            await Toast.Make($"Loaded {_listGroups.Sum(g => g.ChannelCount)} channels").Show();
         }
         catch (Exception ex)
         {
