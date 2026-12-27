@@ -50,7 +50,7 @@ public static class SitePageRenderer
         List<string> tabs = [Tab("top", "Top", Trophy), Tab("timeline", "Timeline", Clock), Tab("plan", "Plan", Tv)];
         List<string> panels =
         [
-            Panel("top", chips + Picks(games, false) + Cards(games, daily.Events, false, all)),
+            Panel("top", ListColumn(chips + Picks(games, false) + Cards(games, daily.Events, false, all)) + Rail(daily, false, all)),
             Panel("timeline:top", Subtabs("timeline", "top") + chips + Rows(ByTime(games).ConvertAll(game => ToRow(game, daily.Events)), false)),
             AllPanel("timeline", schedule, false),
             Panel("plan", Plan(daily.Watchlist)),
@@ -62,11 +62,12 @@ public static class SitePageRenderer
             var weekendSchedule = Schedule(weekend.Events, weekendGames);
             var weekendChips = Chips(weekendGames.ConvertAll(game => (game.Sport, game.League)));
             var picks = Picks(weekendGames, true);
+            var rail = Rail(weekend, true, all);
             tabs.Add(Tab("weekend", "Weekend", Calendar));
             panels.AddRange(
             [
-                Panel("weekend:top", Subtabs("weekend", "top") + weekendChips + picks + Cards(weekendGames, weekend.Events, true, all)),
-                Panel("weekend:timeline", Subtabs("weekend", "timeline") + weekendChips + picks + Cards(ByTime(weekendGames), weekend.Events, true, all)),
+                Panel("weekend:top", Subtabs("weekend", "top") + ListColumn(weekendChips + picks + Cards(weekendGames, weekend.Events, true, all)) + rail),
+                Panel("weekend:timeline", Subtabs("weekend", "timeline") + ListColumn(weekendChips + picks + Cards(ByTime(weekendGames), weekend.Events, true, all)) + rail),
                 AllPanel("weekend", weekendSchedule, true),
             ]);
         }
@@ -100,16 +101,18 @@ public static class SitePageRenderer
             <html lang="en">
             {{head}}
             <body data-path="{{ArchivePath(daily.TargetDate)}}"{{(nav is null ? "" : " data-archived")}}>
+            <header class="site-header">
             <div class="top-controls">
             <button class="control-btn" id="install-btn" type="button" aria-label="Add to Home Screen" title="Add to Home Screen" hidden>{{Download}}</button>
             <button class="control-btn" id="share-btn" type="button" aria-label="Share" title="Share">{{Share}}</button>
             <button class="control-btn" id="fx-toggle" type="button" aria-label="Pause or resume effects" title="Pause or resume effects" aria-pressed="false" hidden>{{Pause}}{{Play}}</button>
             <button class="control-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme">{{Sun}}{{Moon}}</button>
             </div>
-            <header class="site-header">
             <img class="banner" src="/img/header.webp" alt="AndyTV Watchlist">
+            <div class="site-date">
             <h1>{{date}}</h1>
             <p class="times-note">All times ET</p>{{(nav is null ? "" : ArchiveLinks(daily.TargetDate, nav))}}
+            </div>
             </header>
             <nav class="tabs" aria-label="Watchlist sections">{{string.Concat(tabs)}}</nav>
             <main class="wrap">{{string.Concat(panels)}}</main>
@@ -421,9 +424,40 @@ public static class SitePageRenderer
         }
 
         var items = picks.Select(pick =>
-            $"""<li><span>{pick.Icon}</span> <strong>{E(pick.Label)}:</strong> <span>{E(pick.Game.Matchup)}</span> · {Time(pick.Game.StartTimeIso, weekend)}</li>""");
+            $"""<li><span class="icon">{pick.Icon}</span> <strong>{E(pick.Label)}<span class="sep">:</span></strong> <span class="name">{E(pick.Game.Matchup)}</span><span class="sep"> · </span>{Time(pick.Game.StartTimeIso, weekend)}</li>""");
         return $"""<div class="top-picks"><h3 class="summary-title top-picks-title">⭐ Top Picks</h3><ul class="summary">{string.Concat(items)}</ul></div>""";
     }
+
+    // The column a sidebar sits beside.
+    private static string ListColumn(string content) => $"""<div class="list">{content}</div>""";
+
+    // The sidebar that replaces the Top Picks above the list on wide screens: the picks, then the day's watch plan (the
+    // site has none for a weekend). Each one scrolls to its game's card (app.js).
+    private static string Rail(SiteEdition edition, bool weekend, List<WatchlistGame> all)
+    {
+        var picks = SportsFormat.TopPicks(edition.Watchlist.BestWatches);
+        if (picks.Count == 0)
+        {
+            return "";
+        }
+
+        string Jump(WatchlistGame game, string content) => $"""<li><button type="button" data-jump="{Slug(game, all)}">{content}</button></li>""";
+        string Name(WatchlistGame game) => $"""<strong class="name">{E(RailMatchup(game, edition.Events))}</strong>""";
+
+        // Only the first of a game's networks: ESPN lists the national one before the local ones.
+        var pickItems = picks.Select(pick =>
+            Jump(pick.Game, $"""<span class="icon">{pick.Icon}</span> <span class="line"><span class="label">{E(pick.Label)}</span> {Time(pick.Game.StartTimeIso, weekend)}</span> <span class="line">{Name(pick.Game)} {string.Concat(Networks(pick.Game.Network).Take(1).Select(Net))}</span>"""));
+        var steps = weekend ? [] : SportsFormat.WatchPlanSteps(edition.Watchlist);
+        var stepItems = steps.Select(step => Jump(step.Game, $"{Time(step.Time)} {Name(step.Game)}"));
+        var plan = steps.Count == 0
+            ? ""
+            : $"""<section><h3 class="summary-title">🗺️ Watch Plan</h3><ul class="rail-plan">{string.Concat(stepItems)}</ul><button type="button" class="rail-more" data-go="plan">View full plan →</button></section>""";
+        return $"""<aside class="rail"><section><h3 class="summary-title">⭐ Top Picks</h3><ul class="rail-picks">{string.Concat(pickItems)}</ul></section>{plan}</aside>""";
+    }
+
+    // About 26 characters fit on a sidebar line, so a longer matchup takes ESPN's short team names, when its event has them.
+    private static string RailMatchup(WatchlistGame game, List<SportsEvent> events) =>
+        game.Matchup.Length <= 26 ? game.Matchup : events.FindGame(game.Matchup, game.StartTimeIso)?.ShortMatchup ?? game.Matchup;
 
     private static string Cards(List<WatchlistGame> games, List<SportsEvent> events, bool weekend, List<WatchlistGame> all) =>
         $"""<ol class="games">{string.Concat(games.Select(game => Card(game, events, weekend, all)))}</ol>""";

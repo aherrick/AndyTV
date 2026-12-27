@@ -37,6 +37,11 @@ replaces the whole site, so every zip carries the full archive.
 Under a matchup the site shows what ESPN calls the game, when it has a name: a bowl, a tournament, or a playoff round
 and its series state. It comes from the saved event's note, without the city a neutral site adds.
 
+From 1024px wide, Top and Weekend have a sidebar in place of the Top Picks above the list. It holds the picks and, on
+Top, the day's watch plan, and clicking one scrolls to its game's card. A matchup too long for it uses ESPN's short team
+names ("Oilers @ Blue Jackets"), saved with each event; an edition saved without them shows full names. The other tabs
+are one 800px column, as is every tab from 720px to 1023px. Anything narrower gets the phone layout.
+
 The site's address follows what's open, so a refresh or a bookmark returns to it: `/timeline#view=all&net=ESPN`,
 `/upcoming#day=2026-12-28&sport=Basketball&league=NBA`, or on an archived page `/2026/12/28/#tab=timeline&view=all`.
 Once an Upcoming link's day arrives it opens in that day's Timeline, and afterwards on its archived page. A sport or

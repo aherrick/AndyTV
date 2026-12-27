@@ -279,6 +279,17 @@ document.addEventListener("click", (e) => {
   const share = e.target.closest(".card-share");
   if (share) return shareGame(share, share.closest(".game"));
   const panel = e.target.closest(".panel");
+  // A sidebar pick or plan step goes to its game in the list beside it, clearing a filter that hides it.
+  const jump = e.target.closest("[data-jump]");
+  if (jump) {
+    const card = panel.querySelector(`[data-slug="${jump.dataset.jump}"]`);
+    if (card.hidden) {
+      show(panel.dataset.panel);
+      save();
+    }
+    spotlight(card);
+    return;
+  }
   if (picks.has(panel) && e.target.closest(".sport-filter button, .reset, .empty button")) pick(panel, e.target);
 });
 // Back and Forward, or another # pasted into the address.
@@ -337,17 +348,21 @@ function linkedCard() {
   return document.querySelector(`[data-slug="${CSS.escape(location.hash.slice(1))}"]`);
 }
 
-// Opens the linked card's tab, scrolls to it and flashes it; false when there isn't one.
+// Scrolls to a card and flashes it.
+function spotlight(card) {
+  card.classList.add("flash");
+  card.addEventListener("animationend", () => card.classList.remove("flash"), { once: true });
+  card.scrollIntoView({ block: "center" });
+}
+
+// Opens the linked card's tab and spotlights it; false when there isn't one.
 function reveal() {
   const card = linkedCard();
   if (!card) return false;
   show(card.closest(".panel").dataset.panel);
-  card.classList.add("flash");
-  card.addEventListener("animationend", () => card.classList.remove("flash"), { once: true });
+  spotlight(card);
   // Again after load, once the banner image above has shifted the layout.
-  const center = () => card.scrollIntoView({ block: "center" });
-  center();
-  addEventListener("load", center, { once: true });
+  addEventListener("load", () => card.scrollIntoView({ block: "center" }), { once: true });
   return true;
 }
 

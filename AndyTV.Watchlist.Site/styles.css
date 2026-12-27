@@ -895,6 +895,7 @@ body {
    ======================================================== */
 
 .legal {
+  --wrap: 640px;
   padding-top: 24px;
 }
 
@@ -951,5 +952,425 @@ body {
 
   .tabs:has(> :nth-child(5)) svg {
     display: none;
+  }
+}
+
+/* ========================================================
+   WIDER SCREENS
+   Phones get everything above as is. From 720px lists widen to 800px, Top Picks go two across, and a card reads
+   story first. From 1024px the header is one line, and Top and Weekend put the picks and the day's plan in a
+   sidebar beside the list.
+   ======================================================== */
+
+.rail {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  :root {
+    --wrap: 832px;
+  }
+
+  .banner {
+    max-width: 608px;
+    margin: 0 auto;
+  }
+
+  /* Top Picks: the label and time over the matchup */
+  .top-picks .summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .top-picks li {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-content: start;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  /* An odd one out fills its row */
+  .top-picks li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .top-picks .sep {
+    display: none;
+  }
+
+  .top-picks .icon,
+  .rail-picks .icon {
+    grid-row: 1 / 3;
+    font-size: 1.2rem;
+  }
+
+  .top-picks strong,
+  .rail-picks .label {
+    color: var(--muted);
+
+    font-size: 0.7rem;
+    font-weight: 700;
+
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .top-picks li:first-child strong,
+  .rail-picks li:first-child .label {
+    color: var(--accent);
+  }
+
+  .top-picks .name {
+    grid-area: 2 / 2 / 3 / -1;
+    font-weight: 700;
+  }
+
+  .top-picks time {
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+
+  /* Cards: the description moves above the odds, which share a line with the sources */
+  .games {
+    gap: 12px;
+  }
+
+  .game {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 0;
+    padding: 16px 20px 16px 0;
+  }
+
+  .game .rank {
+    font-size: 1.7rem;
+  }
+
+  .game .body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .game .body > * {
+    grid-column: 1 / -1;
+  }
+
+  .game .title {
+    grid-row: 1;
+    padding-right: 36px;
+
+    font-size: 1.3rem;
+    line-height: 1.3;
+  }
+
+  .game .card-share {
+    grid-area: 1 / 2;
+    justify-self: end;
+    margin: -2px -6px 0 0;
+  }
+
+  .game .meta {
+    margin: 4px 0 0;
+  }
+
+  .game .desc {
+    order: 1;
+    margin-top: 10px;
+
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .game .odds,
+  .game .sources {
+    order: 2;
+    margin: 12px 0 0;
+  }
+
+  .game .odds {
+    grid-column: 1;
+  }
+
+  .game .sources {
+    grid-column: 2;
+  }
+
+  .sources summary {
+    margin-left: auto;
+    line-height: 1.75;
+  }
+
+  .source-links {
+    justify-content: flex-end;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --wrap: 1192px;
+  }
+
+  /* Date, banner, buttons */
+  .site-header {
+    display: grid;
+    grid-template-columns: 1fr clamp(340px, 34vw, 416px) 1fr;
+    align-items: center;
+    gap: 24px;
+
+    padding-top: 12px;
+    text-align: left;
+  }
+
+  .site-date {
+    grid-area: 1 / 1;
+  }
+
+  .banner {
+    grid-area: 1 / 2;
+  }
+
+  .top-controls {
+    position: static;
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+
+  .site-header h1 {
+    margin-top: 0;
+    font-size: 1.5rem;
+  }
+
+  .archive-nav {
+    justify-content: flex-start;
+  }
+
+  /* One bar holding every tab; the strip behind it still hides what scrolls under */
+  .tabs {
+    margin-top: 0;
+    padding: 13px 21px;
+  }
+
+  .tabs::before {
+    content: "";
+    position: absolute;
+    inset: 8px 16px;
+    z-index: -1;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .tabs button:not(.active) {
+    border-color: transparent;
+  }
+
+  .panel {
+    max-width: 800px;
+    margin-inline: auto;
+  }
+
+  .panel:has(> .rail) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 336px;
+    align-items: start;
+    column-gap: 24px;
+
+    max-width: none;
+  }
+
+  /* Weekend's view switch stays centred on the page, where its All view has it */
+  .panel > .subtabs {
+    grid-column: 1 / -1;
+  }
+
+  .top-picks {
+    display: none;
+  }
+
+  /* Chip rows beside a sidebar are named instead of set off by a bar */
+  .list .sport-filter {
+    position: relative;
+    padding-left: 72px;
+  }
+
+  .list .sport-filter::before {
+    content: "Sport";
+    position: absolute;
+    top: 9px;
+    left: 0;
+
+    color: var(--muted);
+
+    font-size: 0.7rem;
+    font-weight: 700;
+
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+
+  .list .league-filter {
+    border-left: 0;
+  }
+
+  .list .league-filter::before {
+    content: "League";
+    top: 6px;
+  }
+
+  /* Pinned under the tab bar while the list scrolls; scrolls by itself only in a window too short for all of it */
+  .rail {
+    position: sticky;
+    top: 72px;
+
+    display: grid;
+    gap: 12px;
+
+    max-height: calc(100vh - 84px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .rail section {
+    padding: 12px 16px 5px;
+
+    background: var(--surface);
+
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .rail .summary-title {
+    margin: 0 0 8px;
+  }
+
+  .rail ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rail button {
+    width: 100%;
+    padding: 7px 0;
+
+    cursor: pointer;
+
+    border: 0;
+    background: none;
+    color: inherit;
+
+    font: inherit;
+    text-align: left;
+  }
+
+  .rail button:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+
+  .rail [data-jump] {
+    display: grid;
+    align-items: baseline;
+  }
+
+  .rail .name {
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+
+  .rail [data-jump]:hover .name {
+    color: var(--accent-2);
+  }
+
+  .rail time,
+  .rail .net {
+    font-size: 0.8rem;
+  }
+
+  .rail time {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .rail-picks [data-jump] {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+
+    border-top: 1px solid var(--border);
+  }
+
+  /* Label and time, then matchup and network */
+  .rail-picks .line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .rail-picks time,
+  .rail-picks .net {
+    flex: none;
+  }
+
+  .rail-picks .icon {
+    align-self: center;
+  }
+
+  .rail-plan [data-jump] {
+    grid-template-columns: 62px minmax(0, 1fr);
+    column-gap: 24px;
+    padding: 4px 0;
+  }
+
+  /* A dot per step, joined by a line */
+  .rail-plan .name {
+    position: relative;
+  }
+
+  .rail-plan .name::before,
+  .rail-plan li:not(:last-child) .name::after {
+    content: "";
+    position: absolute;
+  }
+
+  .rail-plan .name::before {
+    top: 0.4em;
+    left: -17px;
+
+    width: 7px;
+    height: 7px;
+
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .rail-plan .name::after {
+    top: calc(0.4em + 11px);
+    bottom: calc(-0.4em - 4px);
+    left: -14px;
+
+    width: 1px;
+    background: var(--border);
+  }
+
+  .rail .rail-more {
+    margin-top: 6px;
+    padding: 8px 0;
+
+    border-top: 1px solid var(--border);
+    color: var(--accent-2);
+
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .rail .rail-more:hover {
+    text-decoration: underline;
   }
 }

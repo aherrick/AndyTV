@@ -245,6 +245,8 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
             string away = null;
             string homeAbbr = null;
             string awayAbbr = null;
+            string homeShort = null;
+            string awayShort = null;
             foreach (var competitor in competition.GetProperty("competitors").EnumerateArray())
             {
                 var team = competitor.GetProperty("team").GetProperty(board.School ? "location" : "displayName").GetString();
@@ -254,13 +256,14 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                     team = $"#{position} {team}";
                 }
                 var abbr = At(competitor, "team", "abbreviation")?.GetString();
+                var shortName = board.School ? null : At(competitor, "team", "shortDisplayName")?.GetString();
                 if (competitor.GetProperty("homeAway").GetString() == "home")
                 {
-                    (home, homeAbbr) = (team, abbr);
+                    (home, homeAbbr, homeShort) = (team, abbr, shortName);
                 }
                 else
                 {
-                    (away, awayAbbr) = (team, abbr);
+                    (away, awayAbbr, awayShort) = (team, abbr, shortName);
                 }
             }
 
@@ -282,6 +285,8 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                     Betting = Odds(competition),
                     AwayAbbr = awayAbbr,
                     HomeAbbr = homeAbbr,
+                    AwayShort = awayShort,
+                    HomeShort = homeShort,
                     Note = Note(competition, neutralSite),
                     NeutralSite = neutralSite,
                 }

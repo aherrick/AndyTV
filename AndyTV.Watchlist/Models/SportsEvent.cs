@@ -20,13 +20,23 @@ public sealed record SportsEvent(
     public string AwayAbbr { get; init; }
     public string HomeAbbr { get; init; }
 
+    // ESPN's short team names (e.g. "Blue Jackets"), so a matchup fits the site's sidebar; null outside ESPN team boards,
+    // for schools (their names are short already) and in editions saved before these were kept.
+    public string AwayShort { get; init; }
+    public string HomeShort { get; init; }
+
     // Event name or round, series state and a neutral site's city, e.g. "ALDS - Game 5 · Series tied 2-2" or
     // "Pop-Tarts Bowl · Orlando, FL".
     public string Note { get; init; }
 
     public bool NeutralSite { get; init; }
 
-    public string Matchup => EventName ?? $"{AwayTeam} {(NeutralSite ? "vs" : "@")} {HomeTeam}";
+    public string Matchup => EventName ?? Versus(AwayTeam, HomeTeam);
+
+    // "Oilers @ Blue Jackets"; the same as Matchup without short names.
+    public string ShortMatchup => EventName ?? Versus(AwayShort ?? AwayTeam, HomeShort ?? HomeTeam);
+
+    private string Versus(string away, string home) => $"{away} {(NeutralSite ? "vs" : "@")} {home}";
 
     // This event with a fresher feed's odds and abbreviations for it.
     public SportsEvent WithOddsFrom(SportsEvent fresh) =>

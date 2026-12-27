@@ -184,29 +184,28 @@ public static partial class SportsFormat
             .. watchlist
                 .WatchPlan.Steps.Where(step => byRank.ContainsKey(step.PrimaryRank))
                 .OrderBy(step => step.StartTimeIso)
-                .Select(step =>
-                {
-                    var primary = byRank[step.PrimaryRank];
-                    return new WatchPlanEntry(
-                        step.StartTimeIso,
-                        Icon(primary.Sport),
-                        primary.Matchup,
-                        step.Instruction.Trim(),
-                        [
-                            .. step
-                                .SecondaryRanks.Where(byRank.ContainsKey)
-                                .Select(rank => (Icon(byRank[rank].Sport), byRank[rank].Matchup)),
-                        ]
-                    );
-                }),
+                .Select(step => new WatchPlanEntry(
+                    step.StartTimeIso,
+                    byRank[step.PrimaryRank],
+                    step.Instruction.Trim(),
+                    [
+                        .. step
+                            .SecondaryRanks.Where(byRank.ContainsKey)
+                            .Select(rank => (Icon(byRank[rank].Sport), byRank[rank].Matchup)),
+                    ]
+                )),
         ];
     }
 }
 
 public sealed record WatchPlanEntry(
     DateTimeOffset Time,
-    string Icon,
-    string Matchup,
+    WatchlistGame Game,
     string Instruction,
     List<(string Icon, string Matchup)> Secondaries
-);
+)
+{
+    public string Icon => SportsFormat.Icon(Game.Sport);
+
+    public string Matchup => Game.Matchup;
+}
