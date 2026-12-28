@@ -253,7 +253,8 @@ public static partial class SitePageRenderer
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>{E(title)}</title>
             <link rel="canonical" href="{Site}{path}">
-            <link rel="icon" type="image/png" href="/img/icon-192.png">
+            <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+            <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
             <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
             <link rel="manifest" href="/manifest.webmanifest">
             <meta name="mobile-web-app-capable" content="yes">
