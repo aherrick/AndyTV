@@ -100,6 +100,7 @@ public static class InstaCardRenderer
         return $"<div class=\"card timeline-card\">{body}</div>";
     }
 
+    // The card has room for two lines of each step and four of the summary: the sentences that fit, not all of the site's.
     private static string WatchBody(DailyWatchlist watchlist, WatchlistKind kind)
     {
         var body = string.Concat(
@@ -111,7 +112,7 @@ public static class InstaCardRenderer
                       <div class="watch-time">{Time(step.Time, kind)}</div>
                       <div class="watch-icon">{step.Icon}</div>
                       <div class="watch-copy"><strong>{Enc(step.Matchup)}</strong><span>{Enc(
-                        step.Instruction
+                        SportsFormat.FirstSentences(step.Instruction, 170)
                     )}</span></div>
                     </div>
                     """
@@ -126,7 +127,7 @@ public static class InstaCardRenderer
         var summary = watchlist.WatchPlan.Summary;
         return string.IsNullOrWhiteSpace(summary)
             ? ""
-            : $"<div class=\"callout\"><span>🔥 {Enc(summary.Trim())}</span></div>";
+            : $"<div class=\"callout\"><span>🔥 {Enc(SportsFormat.FirstSentences(summary.Trim(), 430))}</span></div>";
     }
 
     // Weekend stacks a small day label above the time so the pill keeps its width.

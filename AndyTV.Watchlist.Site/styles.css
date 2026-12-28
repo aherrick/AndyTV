@@ -9,6 +9,8 @@
 
   --accent: #f5c518;
   --accent-2: #38bdf8;
+  --accent-text: #f5c518;
+  --now: #ff5c69;
 
   --radius: 14px;
   --wrap: 640px;
@@ -25,6 +27,8 @@
 
   --accent: #c99700;
   --accent-2: #2563eb;
+  --accent-text: #856300;
+  --now: #dc2626;
 }
 
 * {
@@ -232,7 +236,7 @@ body {
   margin-top: 20px;
 }
 
-/* Timeline / Weekend sub-view switch */
+/* A tab's view switch */
 .subtabs {
   display: flex;
   width: fit-content;
@@ -270,6 +274,7 @@ body {
 }
 
 .sport-filter::-webkit-scrollbar,
+.sports::-webkit-scrollbar,
 .odds::-webkit-scrollbar {
   display: none;
 }
@@ -323,191 +328,10 @@ body {
 }
 
 /* A chip row fades at the right while more chips are off screen (app.js sets .more) */
-.sport-filter.more {
+.sport-filter.more,
+.sports.more {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-}
-
-/* With a network picked, sports and leagues it doesn't carry dim to 0 */
-.sport-filter button.zero:not(.active) {
-  opacity: 0.45;
-}
-
-/* Network toggle (All lists): TV icon, "Network" on wider screens, chevron. Tinted blue while
-   open or while a network is picked; the sport row's All chip names the pick ("All ESPN+ 11"). */
-.sport-filter .net-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-}
-
-.net-toggle svg {
-  flex: none;
-  width: 15px;
-  height: 15px;
-}
-
-.net-toggle .chev {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.4;
-  transition: transform 0.15s;
-}
-
-.net-toggle .net-word {
-  display: none;
-}
-
-.sport-filter .net-toggle[aria-expanded="true"],
-.sport-filter .net-toggle.on {
-  color: var(--accent-2);
-  border-color: var(--accent-2);
-}
-
-.sport-filter .net-toggle.on {
-  background: color-mix(in srgb, var(--accent-2) 12%, transparent);
-}
-
-.net-toggle[aria-expanded="true"] .chev {
-  transform: rotate(180deg);
-}
-
-/* Network chips: the league row's look, in the blue already used for network names */
-.network-filter {
-  gap: 6px;
-  margin-top: -8px;
-  padding-left: 12px;
-  border-left: 2px solid var(--accent-2);
-}
-
-.network-filter button {
-  padding: 4px 10px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
-.network-filter button.active {
-  color: var(--accent-2);
-  background: color-mix(in srgb, var(--accent-2) 12%, transparent);
-  border-color: var(--accent-2);
-}
-
-/* All lists: the Top | All switch stays centred with Reset at the right, shown while anything is picked */
-.subtab-line {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  margin-bottom: 16px;
-}
-
-.subtab-line .subtabs {
-  margin: 0;
-}
-
-.reset {
-  grid-column: 3;
-  justify-self: end;
-
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 4px;
-
-  cursor: pointer;
-
-  border: 0;
-  background: none;
-  color: var(--muted);
-
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.reset svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2.2;
-}
-
-.reset:hover {
-  color: var(--accent-2);
-}
-
-.reset:focus-visible {
-  outline: 2px solid var(--accent-2);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-/* Upcoming: a pill per day, Reset beside it; the pills swipe sideways when the week doesn't fit */
-.day-line {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.day-line .reset {
-  grid-column: 2;
-}
-
-.days {
-  justify-self: center;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.days::-webkit-scrollbar {
-  display: none;
-}
-
-.days button {
-  flex: none;
-  display: grid;
-  justify-items: center;
-  padding: 4px 12px;
-  line-height: 1.2;
-}
-
-.days small {
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-/* A sport or league with no games on the picked network, or an Upcoming day with no events */
-.empty {
-  margin: 0;
-  padding: 18px 14px;
-
-  color: var(--muted);
-  background: var(--surface);
-
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-
-  font-size: 0.9rem;
-  text-align: center;
-}
-
-.empty button {
-  margin-left: 6px;
-  padding: 0;
-
-  cursor: pointer;
-
-  border: 0;
-  background: none;
-  color: var(--accent-2);
-
-  font: inherit;
-  font-weight: 600;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .net-toggle .chev {
-    transition: none;
-  }
 }
 
 /* ========================================================
@@ -515,7 +339,6 @@ body {
    ======================================================== */
 
 .games,
-.rows,
 .summary {
   list-style: none;
 
@@ -565,7 +388,7 @@ body {
   font-weight: 800;
 }
 
-/* What ESPN calls the game ("Pop-Tarts Bowl"), under the matchup on cards and rows */
+/* What ESPN calls the game ("Pop-Tarts Bowl"), under the matchup */
 .headline {
   font-size: 0.85rem;
   font-weight: 600;
@@ -656,6 +479,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.odds b {
+  font-weight: inherit;
+}
+
 .game .desc {
   font-size: 0.92rem;
   opacity: 0.92;
@@ -719,89 +546,954 @@ body {
 }
 
 /* ========================================================
-   TIMELINE
+   SCHEDULES (Timeline, Weekend's Timeline and All, Upcoming)
+   A toolbar, then every start time with its games. On a phone a time heads one panel of rows. Wider screens put it
+   beside a line, with its games as cards or, if picked, as a list (see WIDER SCREENS).
    ======================================================== */
 
-.rows li {
+/* Line icons, each sport in its own color */
+.sport {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--sport, var(--muted));
+}
+
+:root[data-theme="light"] .sport {
+  color: color-mix(in srgb, var(--sport, var(--muted)), #000 35%);
+}
+
+.basketball {
+  --sport: #f98b4b;
+}
+
+.football {
+  --sport: #f0c23a;
+}
+
+.hockey {
+  --sport: #5ab4f3;
+}
+
+.soccer {
+  --sport: #4fd08b;
+}
+
+.baseball {
+  --sport: #f87171;
+}
+
+.tennis {
+  --sport: #c9dc4b;
+}
+
+.golf {
+  --sport: #86cf5e;
+}
+
+.racing {
+  --sport: #c3cad6;
+}
+
+.fight {
+  --sport: #f47b9a;
+}
+
+.schedule button,
+.schedule select,
+.schedule input,
+.plan-head button {
+  font-family: inherit;
+}
+
+.schedule :is(button, select, input):focus-visible,
+.plan-head button:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+
+/* Upcoming's days stay pinned under the tabs, so the open one is always in sight. They tuck in a little behind the tab
+   bar, whose height varies by a few pixels. */
+.days {
+  position: sticky;
+  top: 50px;
+  z-index: 4;
+
   display: grid;
-  grid-template-columns: 90px 1fr;
-  gap: 12px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
 
-  align-items: baseline;
+  margin: -8px 0 6px;
+  padding: 8px 0;
 
-  padding: 10px 12px;
+  background: var(--bg);
+}
 
+.days button {
+  display: grid;
+  justify-items: center;
+  padding: 6px 2px;
+
+  cursor: pointer;
+
+  color: var(--muted);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.days strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.days .month {
+  display: none;
+}
+
+.days button.active,
+.days button.active strong,
+.sports button.active {
+  color: var(--accent-text);
+}
+
+.days button.active,
+.sports button.active {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* On a phone: the view switch, then Filters and Search, which each open a row of their own */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+
+  margin-bottom: 14px;
+}
+
+[data-panel="upcoming"] .toolbar {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolbar .subtabs,
+.toolbar .total {
+  margin: 0 auto 0 0;
+}
+
+.toolbar .total {
+  font-size: 1.05rem;
+}
+
+/* A view switch beside filters is quieter than the yellow one */
+.toolbar .subtabs,
+.plan-head .subtabs,
+.layouts {
+  border-radius: 10px;
+}
+
+.toolbar .subtabs button,
+.plan-head .subtabs button,
+.layouts button {
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+}
+
+.toolbar .subtabs button.active,
+.plan-head .subtabs button.active,
+.layouts button.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 15%, var(--surface));
+}
+
+.tool,
+.picker select,
+.search input,
+.layouts {
+  color: var(--text);
   background: var(--surface);
 
   border: 1px solid var(--border);
   border-radius: 10px;
 }
 
-.row-time {
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  height: 38px;
+  padding: 0 11px;
+
+  cursor: pointer;
+
+  font-size: 0.85rem;
+}
+
+.tool svg,
+.search svg,
+.picker svg,
+.layouts svg {
+  width: 17px;
+  height: 17px;
+}
+
+.tool[aria-expanded="true"],
+.tool.on,
+.picker.on select {
+  color: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+.search,
+.picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search svg,
+.picker svg {
+  position: absolute;
+  left: 12px;
+
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search {
+  flex: 1 0 100%;
+}
+
+.layouts {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  .toolbar:not(.searching) .search,
+  .toolbar:not(.filtering) .pickers {
+    display: none;
+  }
+}
+
+.search input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px 0 38px;
+}
+
+/* An iPhone zooms in on anything smaller than 16px */
+.search input,
+.picker select {
+  color-scheme: dark;
+  font-size: 1rem;
+}
+
+:root[data-theme="light"] :is(.search input, .picker select) {
+  color-scheme: light;
+}
+
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.sports,
+.pickers {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+.sports {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sports button {
+  flex: 1 0 auto;
+
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+
+  padding: 7px 8px;
+
+  cursor: pointer;
+
+  color: var(--text);
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.sports svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* The number beside the icon, over the name */
+.sports button > svg {
+  justify-self: end;
+}
+
+.sports .count {
+  grid-area: 1 / 2;
+  justify-self: start;
+}
+
+.sports span:not(.count) {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+/* The other filters leave none of it */
+.sports button.zero:not(.active) {
+  opacity: 0.45;
+}
+
+.pickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker select {
+  appearance: none;
+  field-sizing: content;
+
+  max-width: 220px;
+  height: 36px;
+  padding: 0 34px 0 38px;
+
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.picker .chev {
+  right: 12px;
+  left: auto;
+
+  width: 13px;
+  height: 13px;
+}
+
+.reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+
+  cursor: pointer;
+
+  border: 0;
+  background: none;
+  color: var(--muted);
+
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.reset svg {
+  width: 14px;
+  height: 14px;
+}
+
+.reset:hover,
+.earlier:hover {
+  color: var(--accent-2);
+}
+
+.slot > .more:hover {
+  text-decoration: underline;
+}
+
+.odds-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+
+  cursor: pointer;
+
+  font-size: 0.85rem;
+}
+
+.odds-switch input {
+  appearance: none;
+
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 3px;
+
+  cursor: pointer;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 28%, var(--surface));
+
+  transition: background 0.15s;
+}
+
+.odds-switch input::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+
+  border-radius: 50%;
+  background: #fff;
+
+  transition: translate 0.15s;
+}
+
+.odds-switch input:checked {
+  background: var(--accent);
+}
+
+.odds-switch input:checked::before {
+  background: #0b0e13;
+  translate: 14px;
+}
+
+.day h2 {
+  margin: 26px 0 14px;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+/* The time now, among the start times */
+.now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+
+  color: var(--now);
+
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.now strong {
+  padding: 2px 7px;
+
+  color: #0b0e13;
+  background: var(--now);
+  border-radius: 5px;
+
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme="light"] .now strong {
+  color: #fff;
+}
+
+.now::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, var(--now), color-mix(in srgb, var(--now) 45%, transparent));
+}
+
+.earlier,
+.slot > .more {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  cursor: pointer;
+
+  border: 0;
+  background: none;
+}
+
+.earlier {
+  order: 1;
+  padding: 6px 0;
+
+  color: var(--muted);
+
+  font-size: 0.82rem;
+}
+
+.earlier::before,
+.slot > .more::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+
+  border: solid;
+  border-width: 0 1.5px 1.5px 0;
+
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+
+.earlier::before,
+.slot > .more[aria-expanded="true"]::before {
+  rotate: 225deg;
+  translate: 0 2px;
+}
+
+.earlier[aria-expanded="true"]::before {
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+
+/* Folds a crowded start time, and stays clear of the pinned bars when that scrolls back to it */
+.slot > .more {
+  justify-content: center;
+  width: 100%;
+  padding: 11px 0 0;
+  scroll-margin: 150px 0 24px;
+
   color: var(--accent-2);
 
   font-size: 0.85rem;
   font-weight: 700;
 }
 
-.row-day {
-  color: var(--muted);
-  font-size: 0.75rem;
-  text-transform: uppercase;
+.slots,
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.row-game {
+.slot {
+  margin-bottom: 22px;
+}
+
+.when {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 8px;
+
+  color: var(--muted);
+
+  font-size: 0.85rem;
+}
+
+.when time {
+  color: var(--text);
+
+  font-size: 1.3rem;
   font-weight: 700;
+  line-height: 1.2;
 }
 
-.row-meta {
+.when small {
+  font-size: 0.72em;
+}
+
+.when .count {
+  margin-left: auto;
+}
+
+.next .when time,
+.top-pick .when time {
+  color: var(--accent-text);
+}
+
+.events {
+  overflow: hidden;
+
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Each game's top border divides it from the one above; the first one's is tucked under the panel's own */
+.event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 14px;
+
+  margin-top: -1px;
+  padding: 12px 14px;
+
+  border-top: 1px solid var(--border);
+}
+
+.event .sport {
+  grid-row: 1 / 3;
+  width: 21px;
+  height: 21px;
+}
+
+.event .name {
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.event .name i {
   color: var(--muted);
+  font-style: normal;
+  font-weight: 500;
+}
+
+.event .meta {
+  grid-area: 2 / 2;
+  margin-top: 3px;
+
+  color: var(--muted);
+
   font-size: 0.82rem;
 }
 
-.row-body {
-  min-width: 0;
+.event .note::before,
+.event .nets::before,
+.step .league + .nets::before,
+.step time + .nets::before {
+  content: "•";
+  margin: 0 7px;
+  color: color-mix(in srgb, var(--muted) 70%, transparent);
 }
 
-.row-body .odds {
-  margin: 4px 0 0;
+.nets {
+  color: var(--accent-2);
+  font-weight: 600;
 }
 
-.row-body .odds span {
-  padding: 1px 6px;
-  font-size: 0.72rem;
+.nets.none {
+  color: inherit;
+  font-weight: 400;
+}
+
+.badge {
+  padding: 2px 7px;
+
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  border-radius: 6px;
+
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.event .badge {
+  grid-area: 1 / 3 / 3;
+}
+
+.badge.star {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+svg.star {
+  fill: currentColor;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.event[data-rank="1"] {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 15%, transparent), transparent 65%);
+}
+
+:root[data-odds="off"] .schedule .odds {
+  display: none;
+}
+
+.event .odds {
+  grid-area: 3 / 2 / auto / -1;
+  margin: 8px 0 0;
+}
+
+.event .odds span {
+  padding: 1px 7px;
+  font-size: 0.74rem;
+}
+
+/* One league and network for the whole start time, named once at the top */
+.same .head {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+
+  background: color-mix(in srgb, var(--text) 4%, var(--surface));
+  border-bottom: 1px solid var(--border);
+
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.same .head .nets {
+  margin-left: auto;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.same .head .nets.none {
+  color: var(--muted);
+}
+
+.same .event {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-inline: 14px;
+  padding-inline: 0;
+}
+
+.same .event :is(.sport, .league, .nets, .note::before) {
+  display: none;
+}
+
+.same .event :is(.meta, .odds) {
+  grid-column: 1 / -1;
+}
+
+.same .event .badge {
+  grid-area: 1 / 2;
+}
+
+/* The list layout's column heads */
+.columns {
+  display: none;
+}
+
+/* A filter that leaves nothing, or an Upcoming day with no events */
+.empty {
+  margin: 0;
+  padding: 18px 14px;
+
+  color: var(--muted);
+  background: var(--surface);
+
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.empty button {
+  margin-left: 2px;
+  padding: 0;
+
+  cursor: pointer;
+
+  border: 0;
+  background: none;
+  color: var(--accent-2);
+
+  font: inherit;
+  font-weight: 600;
 }
 
 /* ========================================================
    WATCH PLAN
    ======================================================== */
 
-.plan-summary {
-  margin-bottom: 18px;
-  padding: 14px 16px;
+/* The Game Plan. Dark in both themes, like the photo it has on a football day. */
+.plan-banner {
+  position: relative;
+  overflow: hidden;
 
-  color: var(--text);
+  margin-bottom: 24px;
+  padding: 20px 18px;
 
-  background: var(--surface);
+  color: #e8edf4;
+  background: #050f1b;
 
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
+  border: 1px solid #1e3346;
   border-radius: var(--radius);
-
-  font-size: 0.95rem;
 }
 
-.plan-summary strong {
-  display: block;
-  margin-bottom: 4px;
+.plan-banner p {
+  margin: 0;
+}
 
-  color: var(--accent);
+.plan-banner h2 {
+  max-width: 62%;
+  margin: 8px 0 14px;
 
-  font-size: 0.75rem;
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  color: var(--muted);
+
+  font-size: 0.72rem;
   font-weight: 700;
 
   text-transform: uppercase;
   letter-spacing: 0.12em;
+}
+
+.eyebrow svg {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+.plan-banner .eyebrow {
+  color: #f5c518;
+}
+
+.plan-banner .eyebrow + p {
+  margin-top: 10px;
+}
+
+/* On a phone the photo fills the corner beside the title, and fades out above the text */
+.plan-banner.football:has(h2) {
+  background:
+    linear-gradient(transparent 60px, #050f1b 150px),
+    #050f1b url("/img/plan-football.webp") right -40px top / auto 150px no-repeat;
+}
+
+:root .plan-banner > .sport {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+
+  width: 92px;
+  height: 92px;
+
+  color: var(--sport, #9aa7bd);
+  opacity: 0.3;
+}
+
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  min-height: 38px;
+  margin-bottom: 16px;
+}
+
+.plan-head h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.plan-head .subtabs {
+  flex: none;
+  margin: 0;
+}
+
+.plan-head .subtabs button {
+  padding-inline: 11px;
+}
+
+/* A step: the game to watch, then what to keep on a second screen */
+.step {
+  overflow: hidden;
+
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.top-pick .step {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 65%) var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.step > * {
+  padding: 16px;
+}
+
+.step aside {
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  border-top: 1px solid var(--border);
+}
+
+.step .meta {
+  color: var(--muted);
+
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.step .meta .sport {
+  margin-right: 8px;
+  vertical-align: -4px;
+}
+
+.step .badge {
+  margin-left: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.step h3 {
+  margin: 7px 0 8px;
+
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.step h4 {
+  margin: 8px 0 4px;
+
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.step p {
+  margin: 0;
+}
+
+.step h3 + p {
+  color: color-mix(in srgb, var(--text) 88%, transparent);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.step aside .meta + p {
+  margin-top: 6px;
+
+  color: var(--muted);
+
+  font-size: 0.85rem;
 }
 
 .summary-title {
@@ -836,15 +1528,6 @@ body {
   font-size: 0.9rem;
 
   opacity: 0.95;
-}
-
-.plan-alts {
-  margin-top: 6px;
-
-  color: var(--muted);
-
-  font-size: 0.76rem;
-  opacity: 0.85;
 }
 
 /* ========================================================
@@ -916,26 +1599,18 @@ body {
   .site-header h1 {
     font-size: 1.8rem;
   }
-
-  .net-toggle .net-word {
-    display: inline;
-  }
 }
 
 /* With a mouse or trackpad, chip rows wrap instead of hiding chips off to the side,
    since scrolling a row sideways with a wheel isn't obvious. Touch screens keep the swipe. */
 @media (hover: hover) and (pointer: fine) {
-  .sport-filter {
+  .sport-filter,
+  .sports {
     flex-wrap: wrap;
   }
 }
 
 @media (max-width: 480px) {
-  .rows li {
-    grid-template-columns: 82px 1fr;
-    gap: 8px;
-  }
-
   .tabs button {
     padding: 9px 5px;
     font-size: 0.85rem;
@@ -957,9 +1632,9 @@ body {
 
 /* ========================================================
    WIDER SCREENS
-   Phones get everything above as is. From 720px lists widen to 800px, Top Picks go two across, and a card reads
-   story first. From 1024px the header is one line, and Top and Weekend put the picks and the day's plan in a
-   sidebar beside the list.
+   Phones get everything above as is. From 720px lists widen to 800px, Top Picks go two across, a card reads story
+   first, and schedules and the plan run down a line of start times. From 1024px the header is one line, every tab
+   takes the full width, and Top and Weekend put the picks and the day's plan in a sidebar beside the list.
    ======================================================== */
 
 .rail {
@@ -1105,6 +1780,466 @@ body {
   .source-links {
     justify-content: flex-end;
   }
+
+  /* Schedules: the days in one line each */
+  .days {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .days button {
+    display: block;
+    padding: 11px 2px;
+    font-size: 0.88rem;
+  }
+
+  .days strong {
+    margin-left: 4px;
+    font-size: inherit;
+  }
+
+  .days .month {
+    display: inline;
+  }
+
+  /* The view, search and layout, then the sports, then the other filters: all in sight */
+  .toolbar {
+    margin-bottom: 24px;
+  }
+
+  .toolbar .total,
+  .tool {
+    display: none;
+  }
+
+  .toolbar .search {
+    flex: 1;
+  }
+
+  .search input {
+    height: 38px;
+  }
+
+  .search input,
+  .picker select {
+    font-size: 0.86rem;
+  }
+
+  .layouts {
+    display: flex;
+    padding: 3px;
+  }
+
+  .layouts button {
+    padding: 6px 9px;
+
+    cursor: pointer;
+
+    border: 0;
+    background: none;
+    color: var(--muted);
+  }
+
+  .layouts button.active {
+    color: var(--accent-text);
+  }
+
+  .layouts svg {
+    display: block;
+  }
+
+  .sports {
+    gap: 8px;
+  }
+
+  .sports button {
+    flex: none;
+    display: inline-flex;
+    gap: 8px;
+    padding: 7px 13px;
+
+    border-radius: 999px;
+
+    font-size: 0.85rem;
+  }
+
+  .sports [data-filter=""] svg {
+    display: none;
+  }
+
+  .sports .count {
+    color: var(--muted);
+  }
+
+  .sports .active .count {
+    color: inherit;
+  }
+
+  /* Start times down a line, each at a dot */
+  .slot {
+    position: relative;
+
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 44px;
+
+    margin: 0;
+    padding-bottom: 20px;
+  }
+
+  .slot > :not(.when) {
+    grid-column: 2;
+  }
+
+  .slot::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 115px;
+
+    width: 1px;
+
+    background: linear-gradient(var(--above, var(--border)) 11px, transparent 11px 34px, var(--below, var(--border)) 34px);
+  }
+
+  .slot:nth-child(1 of .slot:not([hidden])),
+  .next {
+    --above: transparent;
+  }
+
+  .slot:nth-last-child(1 of .slot:not([hidden])) {
+    --below: transparent;
+    padding-bottom: 0;
+  }
+
+  .when {
+    display: block;
+    margin: 0;
+    padding-top: 10px;
+
+    text-align: right;
+  }
+
+  .when time,
+  .when span {
+    display: block;
+  }
+
+  .when time {
+    margin-bottom: 3px;
+    white-space: nowrap;
+  }
+
+  .when .until:not(:empty) + .count {
+    display: none;
+  }
+
+  .when::after {
+    content: "";
+    position: absolute;
+    top: 16px;
+    left: 109px;
+
+    box-sizing: border-box;
+    width: 13px;
+    height: 13px;
+
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+  }
+
+  .next .when,
+  .next .when::after,
+  .top-pick .when::after {
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+
+  .next .when::after,
+  .top-pick .when::after {
+    background: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+
+  .slot > .more {
+    justify-content: flex-start;
+    width: fit-content;
+    padding: 12px 4px 0;
+  }
+
+  .schedule {
+    --across: 2;
+  }
+
+  .wide {
+    --across: 1;
+  }
+
+  .cards .events,
+  .same .events {
+    display: grid;
+    grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  }
+
+  .cards .events {
+    gap: 10px;
+
+    overflow: visible;
+
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .cards .event {
+    margin: 0;
+    padding: 13px 15px;
+
+    background-color: var(--surface);
+
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .cards .event[data-rank="1"] {
+    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+
+  /* Timeline's ranked games and Upcoming lead with the matchup, over a line with the rest */
+  .stacked .event {
+    grid-template-rows: 1fr auto;
+    column-gap: 8px;
+  }
+
+  .stacked .name {
+    grid-column: 1 / -1;
+    align-self: start;
+    margin-bottom: 8px;
+  }
+
+  .stacked .event :is(.sport, .badge) {
+    grid-row: 2;
+  }
+
+  .stacked .event .sport {
+    width: 18px;
+    height: 18px;
+  }
+
+  .stacked .event .meta {
+    margin: 0;
+  }
+
+  .stacked .event .odds {
+    grid-column: 1 / -1;
+  }
+
+  /* All's cards have the icon in a tile, and so does a game alone, with its networks at the right */
+  .tiles .event .sport,
+  .wide .event .sport {
+    width: 40px;
+    height: 40px;
+    padding: 10px;
+
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--sport, var(--muted)) 14%, transparent);
+  }
+
+  .wide .event {
+    grid-template-columns: auto auto minmax(0, 1fr) fit-content(45%) auto;
+    column-gap: 0;
+  }
+
+  .wide .event .name {
+    grid-column: 2 / 4;
+  }
+
+  .wide .event .sport {
+    margin-right: 15px;
+  }
+
+  .wide .event .meta,
+  .rows .event .meta {
+    display: contents;
+  }
+
+  .wide .league {
+    grid-area: 2 / 2;
+  }
+
+  .wide .note {
+    grid-area: 2 / 3;
+  }
+
+  .wide .nets {
+    grid-area: 1 / 4 / 3;
+    margin-left: 16px;
+  }
+
+  .wide .nets::before,
+  .rows .nets::before,
+  .rows .note::before {
+    display: none;
+  }
+
+  .wide .event .badge {
+    grid-column: 5;
+    margin-left: 14px;
+  }
+
+  /* One league and network: only the matchups, in columns */
+  .same .events {
+    column-gap: 20px;
+    padding-inline: 16px;
+  }
+
+  .same .head {
+    grid-column: 1 / -1;
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+
+  .same .event {
+    margin-inline: 0;
+  }
+
+  /* The list: every start time's games in the same columns */
+  .rows .event,
+  [data-layout="list"] .columns {
+    display: grid;
+    grid-template-columns: 18px 124px minmax(0, 1.35fr) minmax(0, 1fr) 52px;
+    column-gap: 12px;
+    padding: 11px 16px;
+  }
+
+  .rows .event .sport {
+    grid-row: 1;
+    width: 18px;
+    height: 18px;
+  }
+
+  .rows .league {
+    grid-area: 1 / 2;
+  }
+
+  .rows .event .name {
+    grid-area: 1 / 3;
+  }
+
+  .rows .note {
+    grid-area: 2 / 3;
+  }
+
+  .rows .nets {
+    grid-area: 1 / 4;
+  }
+
+  .rows .event .badge {
+    grid-area: 1 / -2;
+    justify-self: end;
+  }
+
+  .rows .event .odds {
+    grid-column: 3 / -1;
+  }
+
+  [data-layout="list"] .columns {
+    margin-left: 140px;
+    padding-block: 0 7px;
+
+    color: var(--muted);
+
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .columns span {
+    grid-row: 1;
+  }
+
+  .columns :first-child {
+    grid-column: 1 / 3;
+  }
+
+  .columns :nth-child(n + 4) {
+    display: none;
+  }
+
+  .columns :last-child {
+    display: block;
+    text-align: right;
+  }
+
+  [data-panel="upcoming"] .columns :last-child {
+    visibility: hidden;
+  }
+
+  /* The plan: the photo beside the text, further off the edge the narrower the screen, and the second screen beside
+     the game */
+  .plan-banner {
+    padding: 26px 32px 28px;
+  }
+
+  .plan-banner h2 {
+    font-size: 2rem;
+  }
+
+  .plan-banner h2,
+  .plan-banner p {
+    max-width: 62%;
+  }
+
+  .plan-banner p:last-child {
+    font-size: 1.02rem;
+    line-height: 1.6;
+  }
+
+  .plan-banner.football,
+  .plan-banner.football:has(h2) {
+    background:
+      linear-gradient(to right, #050f1b 55%, transparent 80%),
+      #050f1b url("/img/plan-football.webp") right min(0px, 40vw - 480px) center / auto max(100%, 330px) no-repeat;
+  }
+
+  :root .plan-banner > .sport {
+    top: 50%;
+    right: 48px;
+
+    width: 170px;
+    height: 170px;
+
+    translate: 0 -50%;
+  }
+
+  .plan-head h2 {
+    font-size: 1.4rem;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 35%;
+  }
+
+  .step > * {
+    padding: 20px 24px;
+  }
+
+  .step > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .step aside {
+    align-content: center;
+
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .step h3 {
+    font-size: 1.35rem;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -1167,21 +2302,14 @@ body {
     border-color: transparent;
   }
 
-  .panel {
-    max-width: 800px;
-    margin-inline: auto;
-  }
-
   .panel:has(> .rail) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 336px;
     align-items: start;
     column-gap: 24px;
-
-    max-width: none;
   }
 
-  /* Weekend's view switch stays centred on the page, where its All view has it */
+  /* Weekend's view switch stays centred on the page, where its other views have it */
   .panel > .subtabs {
     grid-column: 1 / -1;
   }
@@ -1372,5 +2500,99 @@ body {
 
   .rail .rail-more:hover {
     text-decoration: underline;
+  }
+
+  /* Schedules: the view, sports, search and layout in one line, and cards three across */
+  .days {
+    top: 62px;
+  }
+
+  .toolbar .subtabs {
+    position: relative;
+    margin-right: 26px;
+  }
+
+  .toolbar .subtabs::after {
+    content: "";
+    position: absolute;
+    inset: 0 -18px 0 auto;
+
+    width: 1px;
+    background: var(--border);
+  }
+
+  .sports {
+    order: 0;
+    flex: 1;
+  }
+
+  .toolbar .search {
+    flex: 0 0 232px;
+  }
+
+  .schedule {
+    --across: 3;
+  }
+
+  .two,
+  [data-layout="list"] .same {
+    --across: 2;
+  }
+
+  /* The list has a column each for the spread and the total */
+  [data-odds="on"] :is(.rows .event, .columns) {
+    grid-template-columns: 18px 124px minmax(0, 1.35fr) minmax(0, 1fr) 92px 58px 52px;
+  }
+
+  [data-odds="on"] .rows .event .odds {
+    display: contents;
+  }
+
+  [data-odds="on"] .columns span {
+    display: block;
+  }
+
+  .rows .event .odds span {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.82rem;
+  }
+
+  .rows .odds :is(b, .line) {
+    display: none;
+  }
+
+  [data-odds="on"] .rows .event::before,
+  [data-odds="on"] .rows .event::after {
+    content: "—";
+    color: var(--muted);
+  }
+
+  .rows .event:has(.spread)::before,
+  .rows .event:has(.total)::after {
+    display: none;
+  }
+
+  .rows .event :is(.spread, .total),
+  .rows .event::before,
+  .rows .event::after,
+  .columns :nth-child(n + 4) {
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .columns :nth-child(n + 4) {
+    grid-column: auto;
+  }
+
+  .rows .event .spread,
+  .rows .event::before {
+    grid-column: 5;
+  }
+
+  .rows .event .total,
+  .rows .event::after {
+    grid-column: 6;
   }
 }

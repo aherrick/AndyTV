@@ -25,6 +25,11 @@ public sealed record SportsEvent(
     public string AwayShort { get; init; }
     public string HomeShort { get; init; }
 
+    // A school's full team name (e.g. "Arizona Wildcats"), for the Plan's headings; null for every other team (their
+    // names are full already) and in editions saved before these were kept.
+    public string AwayFull { get; init; }
+    public string HomeFull { get; init; }
+
     // Event name or round, series state and a neutral site's city, e.g. "ALDS - Game 5 · Series tied 2-2" or
     // "Pop-Tarts Bowl · Orlando, FL".
     public string Note { get; init; }
@@ -35,6 +40,9 @@ public sealed record SportsEvent(
 
     // "Oilers @ Blue Jackets"; the same as Matchup without short names.
     public string ShortMatchup => EventName ?? Versus(AwayShort ?? AwayTeam, HomeShort ?? HomeTeam);
+
+    // "Duke Blue Devils vs #16 Arizona Wildcats"; the same as Matchup without full names.
+    public string FullMatchup => EventName ?? Versus(AwayFull ?? AwayTeam, HomeFull ?? HomeTeam);
 
     private string Versus(string away, string home) => $"{away} {(NeutralSite ? "vs" : "@")} {home}";
 

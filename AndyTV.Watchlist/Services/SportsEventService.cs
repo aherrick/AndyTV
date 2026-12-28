@@ -247,23 +247,27 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
             string awayAbbr = null;
             string homeShort = null;
             string awayShort = null;
+            string homeFull = null;
+            string awayFull = null;
             foreach (var competitor in competition.GetProperty("competitors").EnumerateArray())
             {
                 var team = competitor.GetProperty("team").GetProperty(board.School ? "location" : "displayName").GetString();
+                var full = board.School ? At(competitor, "team", "displayName")?.GetString() : null;
                 // ESPN's curated rank is the AP Top 25 (99 = unranked).
                 if (board.School && At(competitor, "curatedRank", "current")?.GetInt32() is >= 1 and <= 25 and var position)
                 {
                     team = $"#{position} {team}";
+                    full = full is null ? null : $"#{position} {full}";
                 }
                 var abbr = At(competitor, "team", "abbreviation")?.GetString();
                 var shortName = board.School ? null : At(competitor, "team", "shortDisplayName")?.GetString();
                 if (competitor.GetProperty("homeAway").GetString() == "home")
                 {
-                    (home, homeAbbr, homeShort) = (team, abbr, shortName);
+                    (home, homeAbbr, homeShort, homeFull) = (team, abbr, shortName, full);
                 }
                 else
                 {
-                    (away, awayAbbr, awayShort) = (team, abbr, shortName);
+                    (away, awayAbbr, awayShort, awayFull) = (team, abbr, shortName, full);
                 }
             }
 
@@ -287,6 +291,8 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
                     HomeAbbr = homeAbbr,
                     AwayShort = awayShort,
                     HomeShort = homeShort,
+                    AwayFull = awayFull,
+                    HomeFull = homeFull,
                     Note = Note(competition, neutralSite),
                     NeutralSite = neutralSite,
                 }

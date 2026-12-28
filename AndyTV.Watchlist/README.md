@@ -32,20 +32,36 @@ homepage (latest daily, plus the weekend tab Friday-Saturday and an Upcoming tab
 fetched from the feeds at render time with no ranking), an archived copy of each day at `/yyyy/mm/dd/`,
 the `/archive/` index, the About, Contact and Privacy pages (content in `assets/site/pages/`) and `sitemap.xml`. It zips them into `site.zip` in the public `andytv-watchlist` container
 and dispatches the `publish-watchlist-site` workflow, which unzips it into the site and deploys. A deploy
-replaces the whole site, so every zip carries the full archive.
+replaces the whole site, so every zip carries the full archive. The pages come from the published function, but
+`styles.css` and the images come from `main`. After pushing a change to both, run `publish-watchlist` before the next
+3 AM run, or the new styles meet the old pages.
 
 Under a matchup the site shows what ESPN calls the game, when it has a name: a bowl, a tournament, or a playoff round
 and its series state. It comes from the saved event's note, without the city a neutral site adds.
 
 From 1024px wide, Top and Weekend have a sidebar in place of the Top Picks above the list. It holds the picks and, on
 Top, the day's watch plan, and clicking one scrolls to its game's card. A matchup too long for it uses ESPN's short team
-names ("Oilers @ Blue Jackets"), saved with each event; an edition saved without them shows full names. The other tabs
-are one 800px column, as is every tab from 720px to 1023px. Anything narrower gets the phone layout.
+names ("Oilers @ Blue Jackets"), saved with each event; an edition saved without them shows full names. From 720px to
+1023px every tab is one 800px column. Anything narrower gets the phone layout.
+
+Timeline, Weekend's Timeline and All, and Upcoming are one kind of list: every event under its start time, with filters
+for the sport, league and network (and the time of day on Upcoming) and a search. On the list's own day a red line marks
+the time and the start times above it fold away, except while a ranked game there may still be on. The feeds don't say
+when a game ends, so `app.js` goes by how long each sport usually runs. A crowded start time folds to its first few games,
+and one whose games all share a league and network names them once. A search looks through every game, so from Timeline's
+Top 20 it opens All. The browser remembers whether the lists show cards or lines, and whether they show odds.
+
+The Plan tab shows the watch plan's `headline` and `summary` in a banner, then each step's `instruction` beside its second
+game and `secondScreen`. An edition saved before `headline` and `secondScreen` were asked for leaves them out. Its headings
+use full team names ("Army Black Knights vs Virginia Tech Hokies"), saved with each event. On its own day the plan opens on
+the step to watch now. The banner has a photo when football is #1, or else that sport's icon. The Instagram card is much
+smaller, so it takes the first whole sentences that fit.
 
 The site's address follows what's open, so a refresh or a bookmark returns to it: `/timeline#view=all&net=ESPN`,
-`/upcoming#day=2026-12-28&sport=Basketball&league=NBA`, or on an archived page `/2026/12/28/#tab=timeline&view=all`.
-Once an Upcoming link's day arrives it opens in that day's Timeline, and afterwards on its archived page. A sport or
-league with no games that day falls back to All; a network stays, and the list says there's nothing on it.
+`/upcoming#day=2026-12-28&sport=Basketball&league=NBA&time=evening`, `/timeline#view=all&q=celtics` for a search, or on
+an archived page `/2026/12/28/#tab=timeline&view=all`. Once an Upcoming link's day arrives it opens in that day's Timeline,
+and afterwards on its archived page. A sport or league with no games that day falls back to All; a network, time or search
+stays, and the list says there's nothing for it.
 
 The share button links a Weekend or filtered list on its archived page, like a shared game, so the link keeps showing
 that day. Unfiltered Top, Timeline and Plan link the live page. A share that goes through sends Google Analytics a

@@ -78,8 +78,12 @@ public static class SportsGuideFormatter
 
         foreach (var step in steps)
         {
-            lines.AppendLine($"{step.Icon} {SportsFormat.Time(step.Time, kind)} {step.Matchup} - {step.Instruction}")
-                .AppendLine();
+            lines.AppendLine($"{step.Icon} {SportsFormat.Time(step.Time, kind)} {step.Matchup} - {step.Instruction}");
+            if (step.Secondaries is [var second, ..] && !string.IsNullOrEmpty(step.SecondScreen))
+            {
+                lines.AppendLine($"Second screen: {second.Matchup} - {step.SecondScreen}");
+            }
+            lines.AppendLine();
         }
 
         return lines.ToString().TrimEnd();

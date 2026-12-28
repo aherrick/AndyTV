@@ -89,6 +89,29 @@ public static partial class SportsFormat
         return string.Join(" · ", e is { NeutralSite: true } ? parts.SkipLast(1) : parts);
     }
 
+    // A matchup as a heading, in full names and words: "Duke Blue Devils vs No. 16 Arizona Wildcats", "Edmonton Oilers at
+    // Washington Capitals". A game with no event in the feed uses the names it has.
+    public static string Heading(WatchlistGame game, List<SportsEvent> events)
+    {
+        var matchup = events.FindGame(game.Matchup, game.StartTimeIso)?.FullMatchup ?? game.Matchup;
+        return CollegeRank().Replace(matchup.Replace(" @ ", " at "), "No. $1 ");
+    }
+
+    [GeneratedRegex(@"#(\d+) ")]
+    private static partial Regex CollegeRank();
+
+    // As many of a text's first sentences as fit in length characters, so a fixed-size card doesn't stop mid-sentence.
+    // A first sentence that's too long by itself stays whole, for the card to clamp.
+    public static string FirstSentences(string text, int length)
+    {
+        var ends = SentenceBreak().Matches(text).Select(match => match.Index).Append(text.Length).ToList();
+        return text[..Math.Max(ends[0], ends.LastOrDefault(end => end <= length))];
+    }
+
+    // The space after a sentence, but not after "No. 16", "St. John's", "Jr." or an initial.
+    [GeneratedRegex(@"(?<=[.!?][""”’']?)(?<!\b(?:No|St|Jr|Sr|vs|Dr|[A-Z])\.)\s+(?=[""“‘']?[A-Z0-9])")]
+    private static partial Regex SentenceBreak();
+
     // "Friday, October 3" or "Saturday, October 4 – Sunday, October 5".
     public static string Dates(WatchlistKind kind, DateOnly runDate, string format = "dddd, MMMM d") =>
         string.Join(" – ", kind.Days(runDate).Select(day => day.ToString(format, CultureInfo.InvariantCulture)));
@@ -188,11 +211,8 @@ public static partial class SportsFormat
                     step.StartTimeIso,
                     byRank[step.PrimaryRank],
                     step.Instruction.Trim(),
-                    [
-                        .. step
-                            .SecondaryRanks.Where(byRank.ContainsKey)
-                            .Select(rank => (Icon(byRank[rank].Sport), byRank[rank].Matchup)),
-                    ]
+                    [.. step.SecondaryRanks.Where(byRank.ContainsKey).Select(rank => byRank[rank])],
+                    step.SecondScreen?.Trim()
                 )),
         ];
     }
@@ -202,7 +222,8 @@ public sealed record WatchPlanEntry(
     DateTimeOffset Time,
     WatchlistGame Game,
     string Instruction,
-    List<(string Icon, string Matchup)> Secondaries
+    List<WatchlistGame> Secondaries,
+    string SecondScreen
 )
 {
     public string Icon => SportsFormat.Icon(Game.Sport);

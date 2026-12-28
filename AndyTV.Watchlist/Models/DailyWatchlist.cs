@@ -55,6 +55,9 @@ public sealed record Betting(
 
 public sealed class WatchPlan
 {
+    // The banner's title on the site, e.g. "Make the switch at 8:15 PM"; null in editions saved before it was asked for.
+    public string? Headline { get; init; }
+
     public string? Summary { get; init; }
 
     public List<WatchPlanStep> Steps { get; init; } = [];
@@ -65,6 +68,10 @@ public sealed record WatchPlanStep(
     int PrimaryRank,
     List<int> SecondaryRanks,
     string Instruction
-);
+)
+{
+    // Why the secondary game is worth a second screen; null without one, and in editions saved before it was asked for.
+    public string? SecondScreen { get; init; }
+}
 
 public sealed record SportsPosts(string Post1, string Post2, string Post3);
