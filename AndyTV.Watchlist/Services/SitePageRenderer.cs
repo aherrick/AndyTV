@@ -259,7 +259,7 @@ public static partial class SitePageRenderer
             <meta name="mobile-web-app-capable" content="yes">
             <meta name="apple-mobile-web-app-capable" content="yes">
             <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-            <meta name="apple-mobile-web-app-title" content="AndyTV">
+            <meta name="apple-mobile-web-app-title" content="AndyTV Watchlist">
             <meta name="description" content="{E(description)}">
             <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
             <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">

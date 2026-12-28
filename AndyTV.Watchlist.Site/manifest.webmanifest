@@ -1,6 +1,6 @@
 {
   "name": "AndyTV Watchlist",
-  "short_name": "AndyTV",
+  "short_name": "AndyTV Watchlist",
   "description": "The best sports to watch today, ranked daily by AndyTV.",
   "start_url": "/",
   "scope": "/",
