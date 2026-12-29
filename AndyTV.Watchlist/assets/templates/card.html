@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" class="{{CLASS}}">
+<head>
+<meta charset="utf-8">
+<title>AndyTV Watchlist</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&display=swap">
+<style>
+:root {
+  --bg: #05131e;
+  --cream: #fff8e9;
+  --text: #f4f7fb;
+  --muted: #aab8c6;
+  --line: #2a3946;
+  --gold: #ffcf40;
+  --edge: 68px;
+  background: var(--bg);
+}
+.top-pick { --bg: #020f1d; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 1080px;
+  height: 1350px;
+  padding: 0 var(--edge) 95px;
+  overflow: hidden;
+  color: var(--text);
+  font-family: "DM Sans", Arial, sans-serif;
+}
+ol { list-style: none; }
+i { font-style: normal; }
+svg { flex: none; }
+[hidden] { display: none; }
+
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 178px;
+  padding-top: 16px;
+  border-bottom: 2px solid var(--line);
+}
+header svg { width: 308px; height: auto; }
+header p {
+  color: var(--muted);
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  word-spacing: .2em;
+  text-transform: uppercase;
+}
+footer {
+  position: absolute;
+  inset: auto var(--edge) 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 95px;
+  color: var(--cream);
+  font-size: 30px;
+  font-weight: 700;
+}
+footer span { color: var(--muted); font-size: 22px; letter-spacing: .1em; word-spacing: .5em; }
+
+.eyebrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-top: 49px;
+  color: var(--gold);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.eyebrow svg { width: 36px; height: 36px; margin-right: 20px; }
+.eyebrow small {
+  margin-left: 24px;
+  padding-left: 32px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The two illustrated cards. The script shrinks a .fit's --scale until its text fits, so it never covers the picture. */
+img { position: absolute; z-index: -1; right: 0; bottom: 95px; width: 1080px; height: 720px; object-fit: cover; object-position: right bottom; mask-composite: intersect; }
+.fit { min-height: 0; }
+h1 { color: var(--cream); font-size: calc(122px * var(--scale, 1)); font-weight: 700; line-height: 1.08; letter-spacing: -.028em; text-wrap: balance; }
+h1 span { display: inline-block; max-width: 100%; }
+h1 i { color: var(--gold); font-size: .66em; }
+
+.top-pick img { mask-image: linear-gradient(transparent, #000 10%); }
+.top-pick .fit { height: 360px; margin-top: 42px; }
+.top-pick h2 { margin-top: 22px; color: var(--cream); font-size: 48px; font-weight: 700; line-height: 1.2; letter-spacing: -.008em; }
+.top-pick .fit p { color: var(--muted); font-size: 36px; line-height: 1.4; }
+.top-pick h3 { margin-top: 16px; font-size: 38px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.top-pick h3 i { margin: 0 .2em; color: var(--muted); }
+
+.game-plan img { width: 840px; height: 560px; mask-image: linear-gradient(90deg, transparent, #000 40%), linear-gradient(transparent, #000 8%); }
+.game-plan h1 { font-size: calc(96px * var(--scale, 1)); }
+.game-plan .fit { max-height: 480px; margin-top: 42px; }
+.lineup { --when: 174px; margin-top: 28px; }
+.lineup:has(.day) { --when: 244px; }
+.lineup li { position: relative; display: flex; align-items: center; height: 83px; font-size: 43px; font-weight: 700; letter-spacing: -.012em; }
+.lineup time { flex: none; width: var(--when); color: #a9bccd; }
+.lineup small { display: none; }
+.lineup .day { display: inline-block; width: 70px; font-size: 22px; letter-spacing: .06em; }
+.lineup b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineup li::before { content: ""; position: absolute; left: calc(var(--when) - 45px); width: 13px; height: 13px; border-radius: 50%; background: #7d98b0; }
+.lineup li:not(:last-child)::after { content: ""; position: absolute; left: calc(var(--when) - 40px); top: 54px; width: 2px; height: 58px; background: #3b5064; }
+.lineup .best, .lineup .best time { color: var(--gold); }
+.lineup .best::before { background: var(--gold); }
+.game-plan .advice { flex: 1; width: 395px; margin: 30px 0 20px; padding-top: 34px; border-top: 2px solid var(--line); color: var(--muted); font-size: calc(36px * var(--scale, 1)); line-height: 1.3; }
+
+/* X's shape: the words on the left, the picture on the right. */
+.wide { --edge: 76px; }
+.wide body { width: 1600px; height: 900px; }
+.wide header { height: 164px; padding-top: 8px; }
+.wide header svg { width: 287px; }
+.wide header p { font-size: 27px; }
+.wide footer { height: 126px; color: var(--gold); font-size: 28px; }
+.wide footer span { display: none; }
+.wide .eyebrow { margin-top: 78px; }
+.wide img { bottom: 0; width: 975px; height: 650px; mask-image: linear-gradient(90deg, transparent, #000 24%), linear-gradient(transparent, #000 10%); }
+.wide .fit { width: 600px; }
+.wide.top-pick .fit { height: 490px; margin-top: 36px; }
+.wide.top-pick h1 { font-size: calc(137px * var(--scale, 1)); line-height: 1; }
+.wide.top-pick h1 span { display: block; }
+.wide.top-pick h2 { margin-top: 32px; }
+.wide.game-plan .eyebrow { margin-top: 70px; }
+.wide.game-plan .fit { width: 900px; max-height: 440px; margin-top: 24px; }
+.wide.game-plan h1 { font-size: calc(84px * var(--scale, 1)); }
+.wide .lineup { --when: 150px; margin-top: 20px; }
+.wide .lineup:has(.day) { --when: 220px; }
+.wide .lineup li { height: 77px; font-size: 35px; }
+.wide .lineup li:not(:last-child)::after { top: 51px; height: 52px; }
+.wide.game-plan .advice { flex: none; width: 700px; max-height: 70px; margin: 10px 0 0; padding: 0; border: 0; font-size: calc(26px * var(--scale, 1)); }
+
+/* The list cards: ten rows, or the plan's steps, sharing the height that's left. */
+.rows { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 14px; }
+.rows li { position: relative; flex: 1; min-height: 0; max-height: 140px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 0; }
+.rows div { flex: 1; min-width: 0; }
+.rows h4, .rows p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows h4 { color: var(--cream); font-size: 31px; font-weight: 700; line-height: 1.25; letter-spacing: -.025em; }
+.rows p { color: var(--muted); font-size: 21px; font-weight: 500; line-height: 1.4; }
+.rows time { flex: none; font-size: 29px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.rows small { font-size: .68em; letter-spacing: 0; }
+.day { display: block; color: var(--muted); text-transform: uppercase; }
+.rows .day { margin-bottom: -4px; font-size: 17px; font-weight: 600; letter-spacing: .08em; }
+.sport { width: 22px; height: 22px; margin-right: 9px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.basketball { color: #ff9f43; }
+.hockey { color: #63c7ff; }
+.football { color: #b69bff; }
+.soccer { color: #5ddb8c; }
+.baseball { color: #ff7f87; }
+.racing { color: #dfe7ee; }
+.golf { color: #a5dc62; }
+.tennis { color: #d9ea52; }
+.fight { color: #ff8a65; }
+.tv { color: #aab8c6; }
+.net { color: var(--text); }
+
+.ranks .rank { flex: none; width: 74px; color: var(--gold); font-size: 34px; letter-spacing: -.03em; }
+.ranks time { margin-left: 24px; text-align: right; }
+
+.times time { width: 142px; }
+.times div { padding-left: 52px; }
+.times li::before { content: ""; position: absolute; left: 153px; width: 13px; height: 13px; border-radius: 50%; background: #7d98b0; }
+.times li::after { content: ""; position: absolute; z-index: -1; left: 158px; top: 0; bottom: -1px; width: 2px; background: var(--line); }
+.times li:first-child::after { top: 50%; }
+.times li:last-child::after { bottom: 50%; }
+.badge { flex: none; margin-left: 20px; padding: 5px 13px; border: 2px solid var(--line); border-radius: 9px; color: var(--muted); font-size: 21px; }
+.times .best time, .times .best h4 { color: var(--gold); }
+.times .best .badge { border-color: var(--gold); color: var(--gold); }
+.times .best::before { background: var(--gold); }
+
+.plan h4 { font-size: 29px; }
+.plan .copy { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 20px; line-height: 1.32; white-space: normal; }
+.callout { flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; margin: 6px 0 10px; padding-left: 26px; border-left: 4px solid var(--gold); overflow: hidden; font-size: 24px; line-height: 1.4; }
+</style>
+</head>
+<body>
+{{ICONS}}
+<header>{{LOGO}}<p>{{DATE}}</p></header>
+{{BODY}}
+{{ART}}
+<footer>andytv.today<span>{{NUMBER}}</span></footer>
+<script>
+// The capture of an illustrated card waits for "ready": its picture and font loaded, and its text shrunk to fit.
+document.fonts.load("700 1em 'DM Sans'").catch(() => {})
+  .then(() => Promise.all([...document.images].map(image => image.decode())))
+  .then(() => {
+    for (const box of document.querySelectorAll(".fit")) {
+      for (let scale = 1; scale > .4 && (box.scrollHeight > box.clientHeight || box.scrollWidth > box.clientWidth); scale -= .02) {
+        box.style.setProperty("--scale", scale);
+      }
+    }
+    document.documentElement.classList.add("ready");
+  });
+</script>
+</body>
+</html>

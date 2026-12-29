@@ -11,6 +11,7 @@ namespace AndyTV.Watchlist.Services;
 /// </summary>
 public sealed class WatchlistPublishingService(
     WatchlistResearchService researchService,
+    WatchlistArtService artService,
     CloudflareScreenshotService screenshotService,
     BlobStore blobStore,
     InstagramPublishService instagramService,
@@ -40,10 +41,10 @@ public sealed class WatchlistPublishingService(
             // 2. The model ranks and enriches the events.
             (var watchlist, run.Cost) = await researchService.Research(kind, days, events, cancellationToken);
 
-            // 3. Save the site edition before social; the timer renders the page from it after the runs.
+            // 3. Save the site edition before the art and social; the timer renders the page from it after the runs.
+            var edition = new SiteEdition(targetDate, DateTimeOffset.UtcNow, watchlist, events);
             if (settings.SavesResults)
             {
-                var edition = new SiteEdition(targetDate, DateTimeOffset.UtcNow, watchlist, events);
                 await blobStore.SaveEdition(edition, kind, cancellationToken);
                 run.Feed = true;
             }
@@ -56,7 +57,10 @@ public sealed class WatchlistPublishingService(
                 );
             }
 
-            // 4. Social posts run independently so one failing doesn't block the other.
+            // 4. Draw the illustrations and save the edition again with them.
+            edition = await Illustrate(edition, kind, run, cancellationToken);
+
+            // 5. Social posts run independently so one failing doesn't block the other.
             List<string> errors = [];
             async Task<string> Social(string name, Task<string> post)
             {
@@ -72,8 +76,8 @@ public sealed class WatchlistPublishingService(
                 }
             }
 
-            var instagram = Social("Instagram", PublishInstagram(watchlist, kind, targetDate, cancellationToken));
-            var x = Social("X", PublishXThread(watchlist, kind, targetDate, cancellationToken));
+            var instagram = Social("Instagram", PublishInstagram(edition, kind, cancellationToken));
+            var x = Social("X", PublishXThread(edition, kind, cancellationToken));
             run.InstagramUrl = await instagram;
             run.XPostId = await x;
             if (errors.Count > 0)
@@ -99,12 +103,67 @@ public sealed class WatchlistPublishingService(
         }
     }
 
-    private async Task<string> PublishInstagram(
-        DailyWatchlist watchlist,
-        WatchlistKind kind,
-        DateOnly targetDate,
-        CancellationToken cancellationToken
-    )
+    // Draws the edition's illustrations, hosts them and saves the edition with them. The page and the posts do without any
+    // that fail.
+    private async Task<SiteEdition> Illustrate(SiteEdition edition, WatchlistKind kind, WatchlistRun run, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // Drawing stops itself after 12 minutes. The wait is for a Copilot process that no longer answers at all.
+            var (top, plan, cost) = await artService
+                .Draw(kind, edition.Watchlist, edition.Events, cancellationToken)
+                .WaitAsync(TimeSpan.FromMinutes(13), cancellationToken);
+            run.Cost += cost;
+
+            var folder = Folder(edition, kind);
+            var art = new SiteArt(
+                await Host(top, $"{folder}/art-top", cancellationToken),
+                await Host(plan, $"{folder}/art-plan", cancellationToken)
+            );
+            edition = edition with { Art = art };
+            if (settings.SavesResults)
+            {
+                await blobStore.SaveEdition(edition, kind, cancellationToken);
+            }
+            run.Art = art is { Top: not null, Plan: not null };
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(ex, "{kind} art failed.", kind);
+        }
+        return edition;
+    }
+
+    // Hosts a picture as Copilot drew it, with the content credentials that say AI made it, and returns the URL of the page's
+    // lighter copy: its WebP, or the original when that can't be made. Null when there's no picture or it can't be hosted.
+    private async Task<string> Host(byte[] png, string blobName, CancellationToken cancellationToken)
+    {
+        string url = null;
+        try
+        {
+            if (png is not null)
+            {
+                var original = await blobStore.UploadImage($"{blobName}.png", png, cancellationToken);
+                url = original.ToString();
+                if (settings.CanScreenshot)
+                {
+                    var webp = await screenshotService.ToWebp(original, WatchlistArtService.Width, WatchlistArtService.Height, cancellationToken);
+                    url = (await blobStore.UploadImage($"{blobName}.webp", webp, cancellationToken)).ToString();
+                }
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "{name} {result}.", blobName, url is null ? "was left out" : "stays a PNG");
+        }
+        return url;
+    }
+
+    // Friday's Daily and Weekend share a date. A Debug run's pictures stay clear of the ones the live page shows.
+    private string Folder(SiteEdition edition, WatchlistKind kind) =>
+        $"{(settings.SavesResults ? "" : "debug/")}{edition.TargetDate:yyyyMMdd}/{kind.ToString().ToLowerInvariant()}";
+
+    private async Task<string> PublishInstagram(SiteEdition edition, WatchlistKind kind, CancellationToken cancellationToken)
     {
         if (!settings.CanScreenshot)
         {
@@ -112,12 +171,33 @@ public sealed class WatchlistPublishingService(
         }
 
         List<Uri> imageUrls = [];
-        foreach (var card in InstaCardRenderer.Render(watchlist, kind, targetDate))
+        async Task Add(SocialCard card, byte[] png) =>
+            imageUrls.Add(await blobStore.UploadImage($"{Folder(edition, kind)}/{card.Name}.png", png, cancellationToken));
+
+        // The cards are numbered, so when an illustrated one can't be made, the rest are made as if there were no picture.
+        var topPick = SocialCardRenderer.TopPick(edition, kind);
+        if (await CaptureArt(topPick, cancellationToken) is { } top)
         {
-            var png = await screenshotService.Capture(card.Html, cancellationToken);
-            // Friday's Daily and Weekend cards share a date folder.
-            var blobName = $"{targetDate:yyyyMMdd}/{kind.ToString().ToLowerInvariant()}/{Path.ChangeExtension(card.Name, ".png")}";
-            imageUrls.Add(await blobStore.UploadImage(blobName, png, cancellationToken));
+            await Add(topPick, top);
+        }
+        else
+        {
+            edition = edition with { Art = new(null, edition.Art?.Plan) };
+        }
+
+        var gamePlan = SocialCardRenderer.GamePlan(edition, kind);
+        if (await CaptureArt(gamePlan, cancellationToken) is { } plan)
+        {
+            await Add(gamePlan, plan);
+        }
+        else
+        {
+            edition = edition with { Art = new(edition.Art?.Top, null) };
+        }
+
+        foreach (var card in SocialCardRenderer.Lists(edition, kind))
+        {
+            await Add(card, await screenshotService.Capture(card.Html, card.Width, card.Height, false, cancellationToken));
         }
 
         return settings.CanPublishInstagram
@@ -125,16 +205,30 @@ public sealed class WatchlistPublishingService(
             : null;
     }
 
-    private async Task<string> PublishXThread(
-        DailyWatchlist watchlist,
-        WatchlistKind kind,
-        DateOnly targetDate,
-        CancellationToken cancellationToken
-    )
+    // An illustrated card's PNG, or null without one: a post goes out without it rather than not at all.
+    private async Task<byte[]> CaptureArt(SocialCard card, CancellationToken cancellationToken)
+    {
+        if (card is null || !settings.CanScreenshot)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await screenshotService.Capture(card.Html, card.Width, card.Height, true, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "The {name} card was left out.", card.Name);
+            return null;
+        }
+    }
+
+    private async Task<string> PublishXThread(SiteEdition edition, WatchlistKind kind, CancellationToken cancellationToken)
     {
         // Always log the three formatted posts for inspection. Actual posting is
         // enabled only when all four X credentials are present.
-        var posts = SportsGuideFormatter.CreatePosts(watchlist, kind, targetDate);
+        var posts = SportsGuideFormatter.CreatePosts(edition.Watchlist, kind, edition.TargetDate);
         logger.LogInformation("{post1}\n\n{post2}\n\n{post3}", posts.Post1, posts.Post2, posts.Post3);
         if (!settings.CanPostToX)
         {
@@ -142,7 +236,10 @@ public sealed class WatchlistPublishingService(
             return null;
         }
 
-        using var xPostingService = new XPostingService(settings);
-        return await xPostingService.PostThread(posts, cancellationToken);
+        // The ranked games go out with the Top Pick card, and the picks and plan with the Game Plan card.
+        var topPick = await CaptureArt(SocialCardRenderer.TopPick(edition, kind, wide: true), cancellationToken);
+        var gamePlan = await CaptureArt(SocialCardRenderer.GamePlan(edition, kind, wide: true), cancellationToken);
+        using var xPostingService = new XPostingService(settings, logger);
+        return await xPostingService.PostThread(posts, topPick, gamePlan, cancellationToken);
     }
 }

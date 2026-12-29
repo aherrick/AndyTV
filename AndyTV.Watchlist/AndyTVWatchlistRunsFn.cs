@@ -23,6 +23,7 @@ public sealed class AndyTVWatchlistRunsFn(BlobStore blobStore)
                   <td>{run.Duration}</td>
                   <td>${run.Cost:0.00}</td>
                   <td>{(run.Feed ? "✓" : "")}</td>
+                  <td>{(run.Art ? "✓" : "")}</td>
                   <td>{(run.XPostId is null ? "" : $"<a href=\"https://x.com/i/web/status/{Enc(run.XPostId)}\">post</a>")}</td>
                   <td>{(run.InstagramUrl is null ? "" : $"<a href=\"{Enc(run.InstagramUrl)}\">post</a>")}</td>
                   <td><a href="{Enc(blobStore.RunLogUri(run).ToString())}">log</a></td>
@@ -47,7 +48,7 @@ public sealed class AndyTVWatchlistRunsFn(BlobStore blobStore)
             <body class="p-2">
               <div class="table-responsive">
               <table class="table table-sm table-striped text-nowrap">
-                <thead><tr><th>Started (ET)</th><th>Kind</th><th>Events</th><th>Duration</th><th>Cost</th><th>Feed</th><th>X</th><th>Instagram</th><th>Log</th><th>Error</th></tr></thead>
+                <thead><tr><th>Started (ET)</th><th>Kind</th><th>Events</th><th>Duration</th><th>Cost</th><th>Feed</th><th>Art</th><th>X</th><th>Instagram</th><th>Log</th><th>Error</th></tr></thead>
                 <tbody>{rows}</tbody>
               </table>
               </div>

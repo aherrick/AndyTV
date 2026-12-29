@@ -91,11 +91,31 @@ public static partial class SportsFormat
 
     // A matchup as a heading, in full names and words: "Duke Blue Devils vs No. 16 Arizona Wildcats", "Edmonton Oilers at
     // Washington Capitals". A game with no event in the feed uses the names it has.
-    public static string Heading(WatchlistGame game, List<SportsEvent> events)
-    {
-        var matchup = events.FindGame(game.Matchup, game.StartTimeIso)?.FullMatchup ?? game.Matchup;
-        return CollegeRank().Replace(matchup.Replace(" @ ", " at "), "No. $1 ");
-    }
+    public static string Heading(WatchlistGame game, List<SportsEvent> events) =>
+        CollegeRank().Replace(InWords(events.FindGame(game.Matchup, game.StartTimeIso)?.FullMatchup ?? game.Matchup), "No. $1 ");
+
+    // A matchup where there's little room, in ESPN's short team names and without college rankings: "Duke vs Arizona",
+    // "Oilers @ Capitals".
+    public static string ShortName(WatchlistGame game, List<SportsEvent> events) =>
+        CollegeRank().Replace(events.FindGame(game.Matchup, game.StartTimeIso)?.ShortMatchup ?? game.Matchup, "");
+
+    // "Oilers at Capitals" for "Oilers @ Capitals".
+    public static string InWords(string matchup) => matchup.Replace(" @ ", " at ");
+
+    // The feed calls college football and men's basketball both "NCAA".
+    public static string LeagueName(string sport, string league) =>
+        (sport, league) switch
+        {
+            ("Football", "NCAA") => "College Football",
+            ("Basketball", "NCAA") => "NCAA Men",
+            _ => league,
+        };
+
+    // The feed joins a game's networks with ", "; the ranker's text sometimes uses "/" instead.
+    public static string[] Networks(string network) =>
+        string.IsNullOrWhiteSpace(network)
+            ? []
+            : [.. network.Split([',', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct()];
 
     [GeneratedRegex(@"#(\d+) ")]
     private static partial Regex CollegeRank();
@@ -107,6 +127,10 @@ public static partial class SportsFormat
         var ends = SentenceBreak().Matches(text).Select(match => match.Index).Append(text.Length).ToList();
         return text[..Math.Max(ends[0], ends.LastOrDefault(end => end <= length))];
     }
+
+    // A text's last sentence: a Game Plan's advice comes last.
+    public static string LastSentence(string text) =>
+        SentenceBreak().Matches(text) is [.., var last] ? text[(last.Index + last.Length)..] : text;
 
     // The space after a sentence, but not after "No. 16", "St. John's", "Jr." or an initial.
     [GeneratedRegex(@"(?<=[.!?][""”’']?)(?<!\b(?:No|St|Jr|Sr|vs|Dr|[A-Z])\.)\s+(?=[""“‘']?[A-Z0-9])")]
@@ -191,7 +215,7 @@ public static partial class SportsFormat
         {
             Add(Icon(sport.Key), $"Best {sport.Key.ToLowerInvariant()}", sport);
         }
-        Add("🌙", "Best late-night", games.Where(game => EasternTimeZone.Convert(game.StartTimeIso).Hour >= 22));
+        Add("🌙", "Best late night", games.Where(game => EasternTimeZone.Convert(game.StartTimeIso).Hour >= 22));
 
         return picks;
     }

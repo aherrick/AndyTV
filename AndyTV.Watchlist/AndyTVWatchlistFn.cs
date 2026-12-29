@@ -40,23 +40,27 @@ public sealed class AndyTVWatchlistFn(
         }
         _forcedRunDone = true;
 
+        // A run that hangs is cut off after 50 minutes, so there's still time in the function's hour to publish the page.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(TimeSpan.FromMinutes(50));
+
         var targetDate = EasternTimeZone.Date(easternNow);
         List<Task> runs = [];
         if (!RunOnStartup || ForceDaily)
         {
-            runs.Add(publishingService.Publish(WatchlistKind.Daily, targetDate, cancellationToken));
+            runs.Add(publishingService.Publish(WatchlistKind.Daily, targetDate, limit.Token));
         }
 
         if (RunOnStartup ? ForceWeekend : targetDate.DayOfWeek == DayOfWeek.Friday)
         {
-            runs.Add(publishingService.Publish(WatchlistKind.Weekend, targetDate, cancellationToken));
+            runs.Add(publishingService.Publish(WatchlistKind.Weekend, targetDate, limit.Token));
         }
 
         // One run still finishes if the other fails, then the failure surfaces.
         // The page is rebuilt from whatever feeds are live, so a failed social post never leaves the site stale.
         try
         {
-            await Task.WhenAll(runs);
+            await Task.WhenAll(runs).WaitAsync(limit.Token);
         }
         finally
         {

@@ -101,6 +101,7 @@ Every day the guide includes:
 - 📺 Ranked sports to watch today
 - ⏰ A chronological timeline, plus the full schedule of every event
 - ⭐ Top picks and an AI watch plan
+- 🎨 AI illustrations of the No. 1 game and the plan
 
 On Fridays it also publishes a **Weekend** edition covering Saturday and Sunday, with its own ranked list, timeline, and full schedule.
 

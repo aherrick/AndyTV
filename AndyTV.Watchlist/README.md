@@ -47,15 +47,34 @@ names ("Oilers @ Blue Jackets"), saved with each event; an edition saved without
 Timeline, Weekend's Timeline and All, and Upcoming are one kind of list: every event under its start time, with filters
 for the sport, league and network (and the time of day on Upcoming) and a search. On the list's own day a red line marks
 the time and the start times above it fold away, except while a ranked game there may still be on. The feeds don't say
-when a game ends, so `app.js` goes by how long each sport usually runs. A crowded start time folds to its first few games,
-and one whose games all share a league and network names them once. A search looks through every game, so from Timeline's
+when a game ends, so `app.js` goes by how long each sport usually runs. A crowded start time folds to its first few games.
+A game on several networks shows one and a "+2" that opens the rest. A search looks through every game, so from Timeline's
 Top 20 it opens All. The browser remembers whether the lists show cards or lines, and whether they show odds.
 
 The Plan tab shows the watch plan's `headline` and `summary` in a banner, then each step's `instruction` beside its second
 game and `secondScreen`. An edition saved before `headline` and `secondScreen` were asked for leaves them out. Its headings
 use full team names ("Army Black Knights vs Virginia Tech Hokies"), saved with each event. On its own day the plan opens on
-the step to watch now. The banner has a photo when football is #1, or else that sport's icon. The Instagram card is much
-smaller, so it takes the first whole sentences that fit.
+the step to watch now. The summary is one or two short paragraphs. The Game Plan card for Instagram and X shows only the
+headline, the plan's games and the summary's last sentence, so the prompt asks for that sentence to be the advice.
+
+## Illustrations
+
+`WatchlistArtService` draws two pictures for each edition with Copilot's image tool: the No. 1 matchup, behind that game on
+Top, and the viewing decision, beside the Game Plan. One session, the art director, fills in the scenes in
+`assets/art/top.txt` and `plan.txt` by the rules in `brief.txt`. Code then runs the image tool in a second session with that
+exact prompt and the matching reference picture (`top.webp`, `plan.webp`), so every day keeps the same style. The director looks
+over each drawing and rejects one with lettering, a logo, a person or the wrong place, which gets a second try. The two
+pictures cost about 11 cents an edition.
+
+The PNGs go to the public `andytv-watchlist` container as Copilot made them, with the content credentials that mark them as
+AI-generated: `20261230/daily/art-top.png` and `art-plan.png`. The page shows WebP copies a tenth of the size, made with
+Cloudflare. An edition without a picture still publishes: Top's first card goes without one, the Game Plan shows its sport's
+icon, and the social posts leave out that card. Drawing gets at most 12 minutes and each capture with a picture two, so a
+service that hangs holds up the posts only briefly. The pictures for December 27-29, 2026 were made while designing this, so
+they're in the site's `img/art/`.
+
+Instagram gets the Top Pick and Game Plan cards ahead of the ranked list, timeline and watch plan. On X, wide versions of the
+same two cards go with the thread's first and last posts. `assets/templates/card.html` lays out all of them.
 
 The site's address follows what's open, so a refresh or a bookmark returns to it: `/timeline#view=all&net=ESPN`,
 `/upcoming#day=2026-12-28&sport=Basketball&league=NBA&time=evening`, `/timeline#view=all&q=celtics` for a search, or on
@@ -71,19 +90,22 @@ that day. Unfiltered Top, Timeline and Plan link the live page. A share that goe
 the current token in the private `andytv-watchlist-private` container. After setting a new
 seed token, delete `instagram-token.txt` from that container.
 
-Each run saves a JSON summary (events, duration, cost, feed, X/Instagram ids, error) to
+Each run saves a JSON summary (events, duration, cost, feed, art, X/Instagram ids, error) to
 `andytv-watchlist-private/runs/`. `GET /api/runs?code=<function key>` shows the latest 60 as a table.
-Debug builds never write results to blob storage (editions, run logs, `site.zip`); they log the result instead.
+Debug builds never write results to blob storage (editions, run logs, `site.zip`); they log the result instead, and put
+their pictures under `debug/` in the public container.
 
 ## Processing flow
 
 `AndyTVWatchlistFn` has one timer, an Eastern-hour check, and a Friday condition.
-The hour check skips the UTC firing that does not fall at 3 AM Eastern.
+The hour check skips the UTC firing that does not fall at 3 AM Eastern. The runs get 50 minutes of the function's hour,
+then the page is published from whatever editions are saved.
 
 `WatchlistPublishingService` carries out each run in this order:
 
 1. `WatchlistResearchService` loads the day's (or weekend's) events; stop if the feeds returned none.
    Otherwise Copilot ranks and enriches them (one retry on a failed session).
 2. Build that kind's site edition and save it to private blob storage under its date.
-3. Capture each Instagram card, upload them and publish the carousel when configured.
-4. Log the X thread and post it when X credentials are present.
+3. Draw the illustrations and save the edition again with their addresses.
+4. Capture each Instagram card, upload them and publish the carousel when configured. At the same time, log the X thread
+   and post it with its two cards when X credentials are present.

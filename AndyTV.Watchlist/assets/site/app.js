@@ -30,10 +30,10 @@ const read = (el) => ({
   el,
   sport: el.dataset.sport,
   league: el.dataset.league,
-  leagueName: el.querySelector(".league")?.textContent,
-  nets: el.dataset.nets?.split("|") ?? [],
+  leagueName: el.querySelector(".league").textContent,
+  nets: el.querySelector("[data-nets]")?.dataset.nets.split("|") ?? [],
   ranked: "rank" in el.dataset,
-  text: plain($$(".name, .league, .note", el).map((part) => part.textContent).join(" ")),
+  text: plain($$(".name, .league, .event-name", el).map((part) => part.textContent).join(" ")),
 });
 
 // The start times in each schedule list (Timeline, Weekend's Timeline and All, Upcoming) with their games. A game after
@@ -77,16 +77,8 @@ function show(target, picked) {
   for (const button of $$(".tabs [data-go]")) mark(button, button.dataset.go === tab, "page");
   for (const section of panels.values()) section.hidden = section !== panel;
   if (tab === "upcoming") document.querySelector(".upcoming-only").textContent = panel.querySelector(`[data-go="upcoming:${views.upcoming}"]`).dataset.date;
-
-  // The sports with the most games in this view first. Picking one doesn't move them.
-  const sports = panel.querySelector(".sports");
-  if (sports) {
-    const counts = new Map(tally(listed(panel), (game) => [game.sport]));
-    const count = (chip) => counts.get(chip.dataset.filter) ?? 0;
-    sports.append(...$$("[data-filter]", sports).slice(1).sort((a, b) => count(b) - count(a)));
-  }
   refresh(panel);
-  for (const row of $$(".sport-filter, .sports", panel)) bringIn(row);
+  for (const row of $$(".chips", panel)) bringIn(row);
 }
 
 function refresh(panel) {
@@ -128,12 +120,16 @@ function tally(list, keys) {
   return [...counts].sort(([a, m], [b, n]) => n - m || a.localeCompare(b));
 }
 
+const unpicked = { sport: "All sports", league: "All leagues", net: "All networks", part: "All day" };
+const parts = { morning: "Morning", afternoon: "Afternoon", evening: "Evening", late: "Late night" };
+
 // Shows the games that match the panel's picks, then recounts each filter for the other picks: sports within the picked
 // network, networks within the picked sport and league, and so on.
 function update(panel) {
   const s = picks.get(panel);
   const list = listed(panel);
   const left = (cleared) => list.filter((game) => matches(game, { ...s, ...cleared }));
+  const shown = left({});
   const set = (chip, count, active) => {
     chip.querySelector(".count").textContent = count;
     chip.classList.toggle("active", active);
@@ -151,51 +147,52 @@ function update(panel) {
     set(chip, anySport.filter((game) => sport === "" || game.sport === sport).length, sport === s.sport);
   }
 
-  if (slots.has(panel)) {
-    updateToolbar(panel, s, left);
-    arrange(panel);
-  } else {
-    for (const game of list) game.el.hidden = !matches(game, s);
-    // Top Picks covers every sport, so it steps aside while one is picked.
-    const topPicks = panel.querySelector(".top-picks");
-    if (topPicks) topPicks.hidden = s.sport !== "";
-    // The league row always shows, with only the picked sport's leagues. Its All chip has no sport of its own, so it
-    // goes by the picked one.
-    for (const chip of $$(".league-filter button", panel)) {
-      const { for: sport = s.sport, league } = chip.dataset;
-      chip.hidden = s.sport !== "" && sport !== s.sport;
-      set(chip, list.filter((game) => matches(game, { ...nothing, sport, league })).length, sport === s.sport && league === s.league);
-    }
-    panel.querySelector(".all-leagues").textContent = `All ${s.sport || "leagues"}`;
+  // Top's row of leagues has the picked sport's, or every sport's. Its All chip has no sport of its own, so it goes by
+  // the picked one.
+  for (const chip of $$(".chips [data-league]", panel)) {
+    const { for: sport = s.sport, league } = chip.dataset;
+    chip.hidden = s.sport !== "" && sport !== s.sport;
+    set(chip, left({ sport, league }).length, sport === s.sport && league === s.league);
   }
-
   // New counts change a row's content width without resizing the row itself.
-  for (const bar of $$(".sport-filter, .sports", panel)) edge(bar);
-}
+  for (const row of $$(".chips", panel)) edge(row);
 
-const parts = { morning: "Morning", afternoon: "Afternoon", evening: "Evening", late: "Late night" };
-
-function updateToolbar(panel, s, left) {
-  const shown = left({});
-  // A dropdown lists what there is, each with its number of games, and what's picked even when there's none left.
-  const fill = (name, all, choices, picked, label) => {
+  // A dropdown lists what its games have, each with the number of them, and what's picked even when there's none left.
+  const names = new Map(list.map((game) => [`${game.sport}|${game.league}`, game.leagueName]));
+  const fill = (name, from, keys, label = (key) => key, order = []) => {
     const select = panel.querySelector(`[data-pick="${name}"]`);
     if (!select) return;
-    if (picked && !choices.some(([value]) => value === picked)) choices.push([picked, 0]);
-    select.replaceChildren(new Option(all, ""), ...choices.map(([value, count]) => new Option(`${label(value)} (${count})`, value)));
+    // "NCAA" is both football and basketball, so a league goes with its sport.
+    const picked = name === "league" && s.league ? `${s.sport}|${s.league}` : s[name];
+    const counts = new Map(tally(from, keys).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)));
+    if (picked && !counts.has(picked)) counts.set(picked, 0);
+    select.replaceChildren(new Option(unpicked[name], ""), ...[...counts].map(([key, count]) => new Option(`${label(key)} (${count})`, key)));
     select.value = picked;
-    select.parentElement.classList.toggle("on", picked !== "");
+    const box = select.parentElement;
+    box.classList.toggle("on", picked !== "");
+    // Top's two have text of their own.
+    if (!box.matches(".dropdown")) return;
+    box.querySelector(".value").textContent = picked ? label(picked) : unpicked[name];
+    box.querySelector(".count").textContent = picked ? counts.get(picked) : from.length;
   };
-  // "NCAA" is both football and basketball, so a league goes with its sport.
-  const anyLeague = left({ league: "" });
-  const names = new Map(listed(panel).map((game) => [`${game.sport}|${game.league}`, game.leagueName]));
-  fill("league", `All ${s.sport || "leagues"}`, tally(anyLeague, (game) => [`${game.sport}|${game.league}`]), s.league && `${s.sport}|${s.league}`, (key) => names.get(key));
-  const anyNet = left({ net: "" });
-  const onTv = anyNet.filter((game) => game.nets.length).length;
-  fill("net", "All networks", [...(onTv ? [["any", onTv]] : []), ...tally(anyNet, (game) => game.nets)], s.net, (net) => (net === "any" ? "On TV" : net));
-  const byPart = new Map(tally(left({ part: "" }), (game) => [game.part]));
-  fill("part", "All day", Object.keys(parts).filter((part) => byPart.has(part)).map((part) => [part, byPart.get(part)]), s.part, (part) => parts[part]);
+  fill("sport", anySport, (game) => [game.sport], undefined, $$("[data-filter]", panel).map((chip) => chip.dataset.filter));
+  fill("league", left({ league: "" }), (game) => [`${game.sport}|${game.league}`], (key) => names.get(key));
+  fill("net", left({ net: "" }), (game) => (game.nets.length ? ["any", ...game.nets] : []), (net) => (net === "any" ? "On TV" : net));
+  fill("part", left({ part: "" }), (game) => (game.part ? [game.part] : []), (part) => parts[part], Object.keys(parts));
 
+  if (slots.has(panel)) {
+    // A game on several networks names the picked one.
+    for (const { el, nets } of list) if (el.querySelector(".plus")) el.querySelector(".net").textContent = nets.includes(s.net) ? s.net : nets[0];
+    updateToolbar(panel, s, shown, names);
+    arrange(panel);
+  } else {
+    for (const game of list) game.el.hidden = !shown.includes(game);
+    // Top Picks covers every sport, so where it's over the list it steps aside while one is picked.
+    panel.classList.toggle("filtered", s.sport !== "");
+  }
+}
+
+function updateToolbar(panel, s, shown, names) {
   const toolbar = panel.querySelector(".toolbar");
   const search = toolbar.querySelector("[type=search]");
   if (search.value !== s.q) search.value = s.q;
@@ -265,15 +262,12 @@ function place(el, list, before = null) {
 
 // Lays the matching games out under their start times. On today's list a red line marks the time, and the start times
 // above it fold away, except while a ranked game there may still be on. Everything stays if nothing else is left.
-// A crowded start time folds to its first few, and a search shows all it finds.
+// A crowded start time folds to its first few cards. The list layout and a search show them all.
 function arrange(panel) {
   const s = picks.get(panel);
   const now = Date.now();
-  const tab = panel.dataset.panel;
-  const upcoming = tab === "upcoming";
-  const grid = root.dataset.layout === "grid";
   const days = $$(".day", panel);
-  const day = upcoming ? null : today(days.map((section) => section.dataset.day), now);
+  const day = panel.dataset.panel === "upcoming" ? null : today(days.map((section) => section.dataset.day), now);
   const shown = new Set(listed(panel).filter((game) => matches(game, s)));
 
   const open = [];
@@ -287,7 +281,7 @@ function arrange(panel) {
   const past = onClock.filter((slot) => slot.start <= now && !slot.shown.some((game) => game.ranked && mayBeOn(slot.start, game.sport, now)));
   const folds = !s.q && past.length > 0 && past.length < open.length;
 
-  const limit = phone.matches ? 3 : upcoming && grid ? 6 : 12;
+  const limit = phone.matches ? 3 : root.dataset.layout === "list" ? Infinity : 12;
   for (const slot of open) {
     const { el, shown: list } = slot;
     el.hidden = folds && !showEarlier && past.includes(slot);
@@ -299,27 +293,18 @@ function arrange(panel) {
     const cut = crowded && !slot.open ? limit : list.length;
     for (const game of slot.games) game.el.hidden = !list.slice(0, cut).includes(game);
     if (crowded) slot.more ??= el.appendChild(Object.assign(document.createElement("button"), { type: "button", className: "more" }));
-    if (slot.more) {
-      slot.more.hidden = !crowded;
+    if (slot.more) slot.more.hidden = !crowded;
+    if (crowded) {
       slot.more.ariaExpanded = Boolean(slot.open);
       slot.more.textContent = slot.open ? "Show fewer" : `Show ${list.length - limit} more ${noun(list.slice(limit))}${slot.label}`;
     }
 
-    // Three or more games that share a league and network have them once, above the group.
-    const key = (game) => [game.sport, game.league, ...game.nets].join("|");
-    const shared = list.length > 2 && list.every((game) => key(game) === key(list[0])) ? key(list[0]) : "";
-    if (shared !== (slot.shared ?? "")) {
-      slot.shared = shared;
-      el.querySelector(".head")?.remove();
-      if (shared) el.querySelector(".events").prepend(make("head", $$(".sport, .league, .nets", list[0].el).map((part) => part.outerHTML).join("")));
-    }
-
-    // What the styles go by from 720px up. All's cards are compact, and one or two games of the others fill the width.
-    const look = shared ? "same" : !grid ? "rows" : views[tab] === "all" ? "cards tiles" : cut === 1 ? "cards wide" : cut === 2 ? "cards stacked two" : "cards stacked";
-    el.className = `slot ${look}${slot === next && slot.start ? " next" : ""}`;
+    // Cards go three across where there's room, but one, two or four go in halves.
+    el.classList.toggle("halves", cut < 3 || cut === 4);
+    el.classList.toggle("next", slot === next && Boolean(slot.start));
   }
 
-  // The column heads, for the list layout, go above the first start time still showing.
+  // The list layout's column heads go above the first start time still showing.
   const first = open.find((slot) => !slot.el.hidden);
   if (first) place(columns, first.el.parentElement, first.el);
   if (onClock.length) {
@@ -457,7 +442,19 @@ document.addEventListener("click", (e) => {
     show(go);
     save(!go.includes(":"));
     scrollTo(0, top);
-  } else if (button?.matches(".card-share")) shareGame(button, button.closest(".game"));
+  } else if (button?.matches(".card-share")) {
+    const card = button.closest(".game");
+    if (card) shareGame(button, card);
+    else sharePlan(button);
+  } else if (button?.matches(".plus")) {
+    const { nets } = button.parentElement.dataset;
+    button.previousElementSibling.textContent = nets.replaceAll("|", ", ");
+    button.remove();
+  } else if (button?.matches(".sources")) {
+    const links = button.closest(".body").querySelector(".source-links");
+    links.hidden = !links.hidden;
+    button.ariaExpanded = !links.hidden;
+  }
   // A sidebar pick or plan step goes to its game in the list beside it, clearing a filter that hides it.
   else if (jump) {
     const card = panel.querySelector(`[data-slug="${jump}"]`);
@@ -466,16 +463,16 @@ document.addEventListener("click", (e) => {
   } else if (filter !== undefined) {
     pick(panel, { sport: filter, league: "" });
     // A new sport changes what's in Top's league row.
-    for (const row of $$(".league-filter", panel)) bringIn(row);
+    for (const row of $$(".chips:has([data-league])", panel)) bringIn(row);
   } else if (league !== undefined) {
     // With every sport's leagues showing, a league picks its sport too, which may be off screen in the sport row.
     pick(panel, { league, sport: button.dataset.for ?? picks.get(panel).sport });
-    for (const row of $$(".sport-filter", panel)) bringIn(row);
+    for (const row of $$(".chips", panel)) bringIn(row);
   } else if (button?.matches(".reset, .empty button")) {
     pick(panel, nothing);
     // Both hide themselves, so keep keyboard focus on the list's filters.
     panel.querySelector('[data-filter=""]').focus({ preventScroll: true });
-    for (const row of $$(".sports", panel)) bringIn(row);
+    for (const row of $$(".chips", panel)) bringIn(row);
   } else if (button?.matches(".more")) {
     const slot = slots.get(panel).find((other) => other.more === button);
     slot.open = !slot.open;
@@ -507,7 +504,8 @@ document.addEventListener("change", ({ target }) => {
   if (name === "league") {
     const [sport, league = ""] = target.value ? target.value.split("|") : [picks.get(panel).sport];
     pick(panel, { sport, league });
-  } else if (name) pick(panel, { [name]: target.value });
+  } else if (name === "sport") pick(panel, { sport: target.value, league: "" });
+  else if (name) pick(panel, { [name]: target.value });
   else if (target.type === "checkbox") {
     root.dataset.odds = target.checked ? "on" : "off";
     localStorage.setItem("andytv-odds", root.dataset.odds);
@@ -563,6 +561,12 @@ function shareGame(button, card) {
   shareLink(button, "game", card.querySelector(".title").textContent, `${location.origin}${document.body.dataset.path}#${card.dataset.slug}`);
 }
 
+// The Plan's own button shares the day it's for, on the dated page like a game.
+function sharePlan(button) {
+  const headline = plan.querySelector(".plan-banner h2")?.textContent ?? "Game Plan";
+  shareLink(button, "plan", `${headline} — AndyTV Watchlist`, `${location.origin}${document.body.dataset.path}#tab=plan`);
+}
+
 // The header button shares the game the address opened, or else the open list. Upcoming, Weekend and filtered lists
 // belong to a day, so their links keep to it (Upcoming names its day, the rest use the dated page, as games do), and
 // their titles say what the # can't show in a link preview: "NBA on ESPN · Monday, December 28". Other lists link the
@@ -601,32 +605,15 @@ function reveal() {
   if (!card) return false;
   show(card.closest(".panel").dataset.panel, nothing);
   spotlight(card);
-  // Again after load, once the banner image above has shifted the layout.
-  addEventListener("load", () => card.scrollIntoView({ block: "center" }), { once: true });
   return true;
 }
 
 // Scrolling and resizing (which includes a row or its panel being shown) update the row's edge fade.
 const resized = new ResizeObserver((entries) => entries.forEach((entry) => edge(entry.target)));
-for (const bar of $$(".sport-filter, .sports")) {
-  bar.addEventListener("scroll", () => edge(bar), { passive: true });
-  resized.observe(bar);
+for (const row of $$(".chips")) {
+  row.addEventListener("scroll", () => edge(row), { passive: true });
+  resized.observe(row);
 }
-
-// The theme-color tags follow the device's setting; point them at the page's own theme instead, so the browser
-// bar (and an installed app's status bar) matches what's picked here.
-function paintThemeColor() {
-  const background = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-  for (const meta of $$('meta[name="theme-color"]')) meta.content = background;
-}
-paintThemeColor();
-
-document.getElementById("theme-toggle").addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem("andytv-theme", next);
-  paintThemeColor();
-});
 
 // Mobile-only install button, once the deferred pwa-add-to-homescreen script has loaded.
 addEventListener("DOMContentLoaded", () => {

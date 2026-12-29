@@ -197,8 +197,7 @@ public sealed class WatchlistResearchService(
         }
 
         var usage = metrics.ModelMetrics.Values.Select(metric => metric.Usage).ToList();
-        var credits = (metrics.TotalNanoAiu ?? 0) / 1e9;
-        var cost = credits * 0.01;
+        var cost = metrics.Dollars();
         logger.LogInformation(
             "{kind} research finished on Copilot in {elapsed}: {searches} searches, {fetches} fetches, {input:N0} in / {output:N0} out / {reasoning:N0} reasoning tokens, {credits:N2} AI credits (~${dollars:N2}).",
             kind,
@@ -208,7 +207,7 @@ public sealed class WatchlistResearchService(
             usage.Sum(u => u.InputTokens),
             usage.Sum(u => u.OutputTokens),
             usage.Sum(u => u.ReasoningTokens ?? 0),
-            credits,
+            cost * 100,
             cost
         );
         return cost;

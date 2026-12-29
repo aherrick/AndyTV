@@ -7,7 +7,7 @@ using Azure.Storage.Sas;
 
 namespace AndyTV.Watchlist.Services;
 
-// The public container hosts the rendered site.zip and Instagram cards; editions stay private.
+// The public container hosts the rendered site.zip, the illustrations and the Instagram cards; editions stay private.
 public sealed class BlobStore(AppSettings settings)
 {
     private BlobContainerClient Container => new(settings.BlobConnectionString, "andytv-watchlist");
@@ -45,9 +45,13 @@ public sealed class BlobStore(AppSettings settings)
     public async Task<List<WatchlistRun>> ReadRuns(int count) =>
         await ReadJson<WatchlistRun>((await ListPrivate("runs/")).OrderDescending().Take(count));
 
-    // Uploads a card PNG to a public container and returns its blob URL.
-    public Task<Uri> UploadImage(string blobName, byte[] png, CancellationToken cancellationToken = default) =>
-        Upload(true, blobName, BinaryData.FromBytes(png), "image/png", cancellationToken: cancellationToken);
+    // Uploads a PNG, or a WebP illustration for the page, to a public container and returns its blob URL. Browsers keep an
+    // illustration for only a day, since a re-run replaces it.
+    public Task<Uri> UploadImage(string blobName, byte[] image, CancellationToken cancellationToken = default)
+    {
+        var (type, cache) = Path.GetExtension(blobName) == ".webp" ? ("image/webp", "public, max-age=86400") : ("image/png", null);
+        return Upload(true, blobName, BinaryData.FromBytes(image), type, cache, cancellationToken);
+    }
 
     // The deploy workflow downloads this zip of every rendered page and publishes it as the site.
     public Task<Uri> PublishSite(byte[] zip, CancellationToken cancellationToken = default) =>
