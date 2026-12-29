@@ -1328,7 +1328,7 @@ svg.star {
 
 /* A start time with its dot, and the line down to the next one. A phone has those only in the plan. */
 .slot {
-  --dot: 7px;
+  --dot: 8px;
 
   position: relative;
   padding-bottom: 20px;
@@ -1350,9 +1350,10 @@ svg.star {
   background: var(--border);
 }
 
+/* 16px across with its border */
 .slot::after {
   top: 6px;
-  left: calc(var(--dot) - 6px);
+  left: calc(var(--dot) - 8px);
 
   width: 12px;
   height: 12px;
