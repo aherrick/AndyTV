@@ -1,7 +1,7 @@
 Draw a single borderless 3:2 landscape illustration for AndyTV Watchlist, targeting 1536 × 1024. The matchup is [team A] versus [team B] in [sport]. Use those names only as context. Leave the image completely free of text.
 
-On the left, simplify [team A regional feature] into two or three bold silhouettes in [muted team A color]. On the right, shape [team B regional feature] in [muted team B color]. Join the two landscapes with [one strong line or form from the sport]. Make that shape part of the landscape. The eye should see one scene, with both sides equally prominent.
+On the left, simplify [team A regional feature] into one to three bold silhouettes in [muted team A color]. On the right, shape [team B regional feature] in [muted team B color]. Join the two landscapes with [one strong line or form from the sport]. Make that shape part of the landscape. The eye should see one scene, with both sides equally prominent.
 
 Use a flat matte screen print on midnight navy (#020F1D). Build it from precise cut-paper shapes, a small wheat-gold accent and barely visible paper grain. Keep the upper fifth quiet. Keep the identifying shapes away from the outer 10% so a soft edge fade can overlap them. Let the foreground run off the bottom. The idea must read at 360 px wide.
 
-If a reference is attached, borrow the ink texture, restraint and scale. Draw only the places and sport specified for this game. Omit all lettering, numbers, logos, people, mascots, badges, helmets, floating equipment, gloss, gradients, lighting effects and borders.
+If a reference is attached, borrow the ink texture, restraint and scale. Draw only the places and sport specified for this game. Show each landmark once, with no invented building beside it. Omit all lettering, numbers, logos, people, mascots, badges, helmets, floating equipment, gloss, gradients, lighting effects and borders.
