@@ -68,6 +68,10 @@ exact prompt and the matching reference picture (`top.webp`, `plan.webp`), so ev
 over each drawing and rejects one with lettering, a logo, a person or the wrong place, which gets a second try. The two
 pictures cost about 11 cents an edition.
 
+Both prompts leave the left quarter of the picture to the night sky, because the page and the X cards fade it in next to the
+words from that side. `top.webp` is laid out differently on purpose: with a reference that already had the prompt's layout,
+the drawings copied its landmarks too.
+
 The PNGs go to the public `andytv-watchlist` container as Copilot made them, with the content credentials that mark them as
 AI-generated: `20261230/daily/art-top.png` and `art-plan.png`. The page shows WebP copies a tenth of the size, made with
 Cloudflare. An edition without a picture still publishes: Top's first card goes without one, the Game Plan shows its sport's
