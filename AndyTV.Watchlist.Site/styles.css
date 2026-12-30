@@ -1953,10 +1953,13 @@ svg.star {
     right: 11px;
   }
 
-  /* The No. 1 game's words on the left, and its picture from where they end */
+  /* The No. 1 game's headline across the top, then its words on the left and its picture on the right */
   .lead:has(.art) .body {
-    width: 53%;
-    padding-right: 0;
+    min-height: 290px;
+  }
+
+  .lead:has(.art) .body > :nth-child(n + 3) {
+    max-width: 48%;
   }
 
   .lead .body {
@@ -1974,14 +1977,16 @@ svg.star {
 
   .art {
     position: absolute;
-    right: 0;
+    right: -3.5%;
     bottom: 0;
 
-    width: 47%;
+    width: 54%;
     margin: 0;
 
-    /* top.txt keeps the landmarks out of the outer 10%, so a longer fade would dim them */
-    mask-image: linear-gradient(90deg, transparent, #000 12%), linear-gradient(transparent, #000 5%);
+    /* The two steps between make it melt into the card, where an even fade looks cut off */
+    mask-image:
+      linear-gradient(90deg, transparent, rgb(0 0 0 / 0.25) 8%, rgb(0 0 0 / 0.7) 14%, #000 20%),
+      linear-gradient(transparent, #000 5%);
     mask-composite: intersect;
 
     /* At some zoom levels the fade misses the first pixel, which leaves a thin line */
@@ -2236,6 +2241,7 @@ svg.star {
   }
 
   .plan-banner .art {
+    right: 0;
     width: 43%;
     mask-image: linear-gradient(90deg, transparent, #000 42%), linear-gradient(transparent, #000 5%);
   }
