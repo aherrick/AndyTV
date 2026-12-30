@@ -707,7 +707,7 @@ svg.star {
   background: #05131e;
 }
 
-/* The words go over the picture, which is dark and quiet where they meet */
+/* The words stay on top where a phone tucks the picture up under them */
 .game .body,
 .plan-banner .body {
   position: relative;
@@ -1350,6 +1350,11 @@ svg.star {
   background: var(--border);
 }
 
+/* The last one ends level with its games */
+.slot:nth-last-child(1 of .slot:not([hidden]))::before {
+  bottom: 18px;
+}
+
 /* 16px across with its border */
 .slot::after {
   top: 6px;
@@ -1947,7 +1952,7 @@ svg.star {
     right: 11px;
   }
 
-  /* The No. 1 game's words on the left, its picture on the right */
+  /* The No. 1 game's words on the left, and its picture from where they end */
   .lead:has(.art) .body {
     width: 53%;
     padding-right: 0;
@@ -1971,7 +1976,7 @@ svg.star {
     right: 0;
     bottom: 0;
 
-    width: 49%;
+    width: 47%;
     margin: 0;
 
     mask-image: linear-gradient(90deg, transparent, #000 25%), linear-gradient(transparent, #000 5%);
@@ -2056,9 +2061,18 @@ svg.star {
     grid-column: 2;
   }
 
+  /* Down to the dot, then on from it, 4px clear of it both ways */
   .slot::before {
-    top: 36px;
-    bottom: 3px;
+    top: 0;
+    bottom: 0;
+
+    background: linear-gradient(var(--above, var(--border)) 13px, transparent 13px 37px, var(--border) 37px);
+  }
+
+  /* No line above the first start time, or the one after the red line */
+  .slot:nth-child(1 of .slot:not([hidden])),
+  .now + .slot {
+    --above: transparent;
   }
 
   .slot::after {
@@ -2213,11 +2227,11 @@ svg.star {
   }
 
   .plan-banner:has(.art) .body {
-    width: 60%;
+    width: 57%;
   }
 
   .plan-banner .art {
-    width: 47%;
+    width: 43%;
     mask-image: linear-gradient(90deg, transparent, #000 42%), linear-gradient(transparent, #000 5%);
   }
 
