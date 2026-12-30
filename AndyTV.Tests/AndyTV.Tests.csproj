@@ -16,6 +16,12 @@
     <ProjectReference Include="..\AndyTV.Data\AndyTV.Data.csproj" />
   </ItemGroup>
 
+  <!-- Windows only, but plain enough to test anywhere. -->
+  <ItemGroup>
+    <Compile Include="..\AndyTV\Services\CommercialPrompt.cs" LinkBase="Linked" />
+    <Compile Include="..\AndyTV\Services\CommercialTracker.cs" LinkBase="Linked" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="Lists\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

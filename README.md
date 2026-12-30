@@ -14,7 +14,7 @@
 - ⭐ Create and manage **Favorites** for one-click channel switching  
 - 🕑 Remembers your most recently watched channels  
 - 🔄 Auto-update support via GitHub Releases  
-- 🤖 Spots commercials with your own AI (test mode)  
+- 🤖 Mutes commercials with your own AI  
 
 > ⚠️ **Note:** AndyTV does **not** include or ship with any IPTV channels or playlists.  
 > You must provide your own M3U playlist — either a remote URL from your IPTV provider or a local `.m3u` file.
@@ -62,32 +62,50 @@ C:\Users\Andy\Playlists\tv.m3u
 
 ## 🤖 AI Settings
 
-AndyTV can ask your own AI whether a channel is showing a commercial. This is a **test mode** for now: it mutes
-nothing, and only logs when it would have.
+AndyTV can mute commercials. Every 3 seconds your own AI looks at a small picture of the channel, and while it sees a
+commercial, the sound is off.
 
 **1. Sign in to an AI** on the PC that runs AndyTV. Either plan works:
 
 - **Claude:** `winget install Anthropic.ClaudeCode`, then `claude auth login`
 - **ChatGPT:** `winget install OpenAI.Codex`, then `codex login`
 
-**2. Test it.** Play a channel, open **Menu → Manage → AI Settings** and press **Test**. It says which AI answered, how
-long it took and how much of your plan is left.
+**2. Pick a model** in **Menu → Manage → Commercial AI**:
 
-**3. Turn on Menu → Manage → Commercial Test Mode** and watch as usual. Every 3 seconds the AI gets one small picture
-of the channel, and every 5 minutes the log (**Menu → Manage → Logs**) gets one line:
+| Model | Good to know |
+| --- | --- |
+| **Claude Haiku** (default) | Answers in about a second and uses the least of your plan |
+| **Claude Sonnet** | Just as fast, and tells ads and shows apart better, but uses more of your plan |
+| **ChatGPT Luna** | About 3 seconds an answer, so it mutes and unmutes later than Claude |
+| **ChatGPT Terra** | The same, with a bigger model |
+
+When a model can't answer, such as when its plan is used up, the one of the same size on your other plan does.
+
+**3. Turn on Menu → Manage → Mute Commercials** and watch as usual. A message says which model is watching.
+
+- It mutes after three answers in a row that say commercial, and unmutes after about 3 seconds of the show, so one wrong
+  answer changes nothing. Around a commercial it checks every second, so with Claude either takes about 5 seconds.
+- An ad that looks like a show, such as a movie trailer or a promo for another show, can still slip through.
+- Your own mute wins. What you mute stays muted, and when you unmute a commercial, the rest of that break plays.
+- If the AI stops answering, the sound comes back after 20 seconds.
+- Each window has its own, and it's off each time AndyTV starts, so it only uses your plan when you turn it on.
+- Pictures go only to the AI you choose, and AndyTV deletes its copy after each answer.
+
+The log (**Menu → Manage → Logs**) notes every mute and unmute, yours too, and every 5 minutes how it's going since the
+channel came on:
 
 ```
-[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 71 show, 26 commercial, 1 unsure, 1.9 s an answer. Would have muted 5:02:11 PM to 5:03:35 PM. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
+[COMMERCIALS] Muted US: FOX NEWS HD at 5:02:11 PM
+[COMMERCIALS] Unmuted US: FOX NEWS HD at 5:04:35 PM, after 2 min 24 s
+[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 171 answered (54 show, 115 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
 ```
 
-It's off each time AndyTV starts, so it only uses your plan when you turn it on. Pictures go only to the AI you choose,
-and AndyTV deletes its copy after each answer.
+**AI Settings**, at the end of the **Commercial AI** menu, has a **Test** button and two boxes. **Test** says which AI
+answered, how long it took and how much of your plan is left. Clear a box to get its default back.
 
-**AI Settings** has two boxes. Leave either one blank for its default:
-
-- **AI config** – a [Herrick.AI config](https://github.com/aherrick/Herrick.AI#settings), for any model or provider it
-  supports. The default tries Claude first, then ChatGPT, each on a small, cheap model. To keep an API key out of the
-  config, write `"${NAME}"` to read it from an environment variable.
+- **AI config** – what the model you picked uses. Change it to use any model or provider a
+  [Herrick.AI config](https://github.com/aherrick/Herrick.AI#settings) supports, and it's in the menu as **Your Own
+  Config**. To keep an API key out of it, write `"${NAME}"` to read it from an environment variable.
 - **Prompt** – what the AI is asked about each picture. AndyTV adds the channel's name and how to answer.
 
 ## 🔄 Updates

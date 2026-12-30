@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-namespace AndyTV.Data.Services;
+namespace AndyTV;
 
-public enum CommercialAnswer
+enum CommercialAnswer
 {
     Unsure,
     Show,
@@ -10,7 +10,7 @@ public enum CommercialAnswer
 }
 
 // What the AI is asked about a picture of the channel, and how its answer is read.
-public static partial class CommercialPrompt
+static partial class CommercialPrompt
 {
     // The part AI Settings lets you edit.
     public const string Default = """

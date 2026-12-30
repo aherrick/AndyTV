@@ -1,124 +1,141 @@
 using System.Diagnostics;
-using AndyTV.Data.Models;
-using AndyTV.Data.Services;
 
 namespace AndyTV;
 
-// Commercial test mode: asks the AI every few seconds whether the channel is in a commercial, and logs what it said and
-// when the sound would have been muted. It mutes nothing. Made and used on the UI thread.
+// Mutes the commercials on one channel: every few seconds the AI gets a picture of it, and the tracker decides from the
+// answers. Made and used on the UI thread.
 sealed class CommercialWatcher
 {
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(3);
-
     private readonly CommercialAi _ai;
-    private readonly Func<Channel> _playing;
+    private readonly string _channel;
     private readonly Func<Task<byte[]>> _takePicture;
-    private readonly Action _notAnswering;
+    private readonly Action<string> _showToast;
+    private readonly CommercialTracker _tracker;
 
-    private Channel _channel;
-    private CommercialTracker _tracker;
     private string _answeredBy;
-    private bool _setupKnown;
     private int _failures;
     private bool _stopped;
 
-    // notAnswering is called when the AI fails before it has answered once, which usually means it isn't set up.
-    public CommercialWatcher(CommercialAi ai, Func<Channel> playing, Func<Task<byte[]>> takePicture, Action notAnswering)
+    public CommercialWatcher(
+        CommercialAi ai,
+        string channel,
+        bool mutedByYou,
+        Func<Task<byte[]>> takePicture,
+        Action<bool> mute,
+        Action<string> showToast)
     {
         _ai = ai;
-        _playing = playing;
+        _channel = channel;
         _takePicture = takePicture;
-        _notAnswering = notAnswering;
-        Logger.Info("[COMMERCIALS] Test mode on");
+        _showToast = showToast;
+        _tracker = new CommercialTracker(channel, mutedByYou, DateTime.Now, Mute, line => Logger.Info($"[COMMERCIALS] {line}"));
         _ = Run();
+
+        void Mute(bool muted)
+        {
+            mute(muted);
+            showToast(muted ? "Muted: commercial" : "Unmuted");
+        }
     }
 
-    // A check that's under way finishes on its own, and its answer is dropped.
+    // Muted for a commercial, not by you.
+    public bool Muted => _tracker.Muted;
+
+    public bool JustChanged => _tracker.JustChanged(DateTime.Now);
+
+    public void SetByYou(bool muted) => _tracker.SetByYou(muted, DateTime.Now);
+
+    // Called every second.
+    public void Tick()
+    {
+        _tracker.Tick(DateTime.Now);
+        if (_tracker.IsLineDue(DateTime.Now))
+        {
+            LogLine();
+        }
+    }
+
+    // Leaves the sound as it is. A check that's under way finishes on its own, and its answer is dropped.
     public void Stop()
     {
         _stopped = true;
         LogLine();
-        Logger.Info("[COMMERCIALS] Test mode off");
     }
 
     private async Task Run()
     {
+        // Waits first, so flipping past a channel costs nothing.
+        await Task.Delay(TimeSpan.FromSeconds(3));
         while (!_stopped)
         {
             var started = Stopwatch.GetTimestamp();
             await Check();
-            if (!_stopped && _tracker?.IsLineDue(DateTime.Now) == true)
-            {
-                LogLine();
-            }
-            // Timed from the start of the check, and doubled for each failure in a row, up to about 3 minutes.
-            var wait = CheckEvery * Math.Pow(2, Math.Min(_failures, 6)) - Stopwatch.GetElapsedTime(started);
-            if (wait > TimeSpan.Zero)
-            {
-                await Task.Delay(wait);
-            }
+            await Task.Delay(Wait(Stopwatch.GetElapsedTime(started)));
         }
+    }
+
+    // A check starts every 3 seconds during the show. While a commercial may be starting or ending it's every second, or
+    // as soon as the last one answers. After a failure it waits twice as long each time, up to about 3 minutes.
+    private TimeSpan Wait(TimeSpan took)
+    {
+        if (_failures > 0)
+        {
+            return TimeSpan.FromSeconds(3 * Math.Pow(2, Math.Min(_failures, 7) - 1));
+        }
+        var wait = TimeSpan.FromSeconds(_tracker.IsSettled ? 3 : 1) - took;
+        return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
     }
 
     private async Task Check()
     {
-        if (_playing() is not { } channel)
-        {
-            return;
-        }
-        if (channel != _channel)
-        {
-            LogLine();
-            _channel = channel;
-            _tracker = new CommercialTracker(channel.DisplayName, DateTime.Now);
-            // Checked from the next time on, so its video is up and flipping past a channel costs nothing.
-            return;
-        }
-
         try
         {
             if (await _takePicture() is not { } picture)
             {
-                Fail("no picture of the video");
                 return;
             }
-            var (answer, result, took) = await _ai.AskAsync(picture, channel.DisplayName);
+            var (answer, result, took) = await _ai.AskAsync(picture, _channel);
             _failures = 0;
-            _setupKnown = true;
-            // Out of date once test mode is off or another channel is picked.
-            if (!_stopped && channel == _playing())
+            if (!_stopped)
             {
                 _answeredBy = CommercialAi.Describe(result);
+                if (_ai.Introduce(result) is { } introduction)
+                {
+                    _showToast(introduction);
+                }
                 _tracker.Add(answer, took, DateTime.Now);
             }
         }
         catch (Exception ex)
         {
             Fail(ex.Message);
-            if (!_stopped && !_setupKnown)
-            {
-                _setupKnown = true;
-                _notAnswering();
-            }
         }
     }
 
     // Only the first failure since the last line is logged with its reason; the rest are counted.
     private void Fail(string reason)
     {
+        if (_stopped)
+        {
+            return;
+        }
         _failures++;
-        if (!_stopped && _tracker.AddFailure())
+        if (_tracker.AddFailure())
         {
             Logger.Warn($"[COMMERCIALS] Check failed: {reason}");
+        }
+        // One can be a hiccup.
+        if (_failures == 2)
+        {
+            _showToast("The AI isn't answering. Try Test in AI Settings.");
         }
     }
 
     private void LogLine()
     {
-        if (_tracker?.TakeLine(DateTime.Now) is { } line)
+        if (_tracker.TakeLine(DateTime.Now) is { } line)
         {
             Logger.Info($"[COMMERCIALS] {line}{(_answeredBy is null ? "" : $" Answered by {_answeredBy}.")}");
         }
-        _answeredBy = null;
     }
 }

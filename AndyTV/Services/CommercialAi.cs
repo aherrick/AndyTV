@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using AndyTV.Data.Services;
+using AndyTV.Data.Models;
 using Herrick.AI;
 
 namespace AndyTV;
@@ -9,35 +9,68 @@ namespace AndyTV;
 // Asks your AI whether a picture of the channel shows its program or a commercial, through Herrick.AI.
 sealed class CommercialAi
 {
-    // Claude Code signed in to a Claude plan, then Codex signed in to a ChatGPT plan, each on its cheapest model.
-    public const string DefaultConfig = """
-        {
-          "claude": { "model": "claude-haiku-5-5", "effort": "low", "cli": {} },
-          "openai": { "model": "gpt-6-luna", "effort": "low", "cli": {} }
-        }
-        """;
+    // The ones to pick in the menu, the default first: a small and a bigger model on a Claude plan, signed in to Claude
+    // Code, and the same on a ChatGPT plan, signed in to Codex.
+    public static readonly (string Name, string Provider, string Model)[] Models =
+    [
+        ("Claude Haiku", "claude", "claude-haiku-5-5"),
+        ("Claude Sonnet", "claude", "claude-sonnet-5-6"),
+        ("ChatGPT Luna", "openai", "gpt-6-luna"),
+        ("ChatGPT Terra", "openai", "gpt-6.1-terra"),
+    ];
 
     private static readonly JsonDocumentOptions ConfigOptions =
         new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private readonly HerrickAI _ai;
+    private readonly Settings _settings;
     private readonly string _prompt;
+    private HerrickAI _ai;
+    private bool _introduced;
+
+    // Claude Code otherwise takes about twice as long to answer, as it looks for updates and sends telemetry each time.
+    static CommercialAi() => Environment.SetEnvironmentVariable("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
 
     // Null is the default for each. Throws JsonException or ArgumentException, with the reason, for a config that won't work.
     public CommercialAi(string config, string prompt)
     {
-        config ??= DefaultConfig;
+        config ??= ConfigFor(null);
         // Read as written first, so an error names the line it's on.
         Settings.Parse(config);
-        _ai = new HerrickAI(Settings.Parse(WithTimeout(config)));
+        _settings = Settings.Parse(WithShortWaits(config));
+        _ai = new HerrickAI(_settings);
         _prompt = prompt ?? CommercialPrompt.Default;
     }
 
-    // Herrick.AI gives a connection 5 minutes to answer, long after a picture of live TV is any use.
-    private static string WithTimeout(string config)
+    public static bool UsesOwnConfig(LocalConfig settings) => settings.AiModel is null && settings.AiConfig is not null;
+
+    public static string ConfigInUse(LocalConfig settings) =>
+        UsesOwnConfig(settings) ? settings.AiConfig : ConfigFor(settings.AiModel);
+
+    // The config for one in the menu, or the default. When its plan can't answer, such as when it's used up, the other plan's
+    // model of the same size does.
+    public static string ConfigFor(string name)
+    {
+        var pick = Math.Max(0, Array.FindIndex(Models, model => model.Name == name));
+        return $$"""
+            {
+              {{Line(pick)}},
+              {{Line((pick + 2) % Models.Length)}}
+            }
+            """;
+
+        static string Line(int index) =>
+            $$"""
+            "{{Models[index].Provider}}": { "model": "{{Models[index].Model}}", "effort": "low", "cli": {} }
+            """;
+    }
+
+    // Herrick.AI gives an AI 5 minutes to answer, and passes over one that failed for another 5. A picture of live TV is no
+    // use by then, and one slow answer shouldn't leave the rest of a break to the second choice.
+    private static string WithShortWaits(string config)
     {
         var settings = JsonNode.Parse(config, new JsonNodeOptions { PropertyNameCaseInsensitive = true }, ConfigOptions).AsObject();
-        settings.TryAdd("timeoutSeconds", 30);
+        settings.TryAdd("timeoutSeconds", 10);
+        settings.TryAdd("cooldownSeconds", 30);
         return settings.ToJsonString();
     }
 
@@ -56,8 +89,19 @@ sealed class CommercialAi
             };
             var started = Stopwatch.GetTimestamp();
             // Starting a CLI blocks for a moment, so it's kept off the UI thread.
-            var result = await Task.Run(() => _ai.QueryAsync(prompt));
+            var result = await Task.Run(() =>
+            {
+                RefreshPath();
+                return _ai.QueryAsync(prompt);
+            });
             return (CommercialPrompt.Read(result.Text), result, Stopwatch.GetElapsedTime(started));
+        }
+        catch (UnavailableException)
+        {
+            // Passing over whatever failed is right while another AI can take over. Here none could, so the next picture
+            // starts fresh.
+            _ai = new HerrickAI(_settings);
+            throw;
         }
         finally
         {
@@ -67,6 +111,43 @@ sealed class CommercialAi
 
         void DeletePicture(object sender, EventArgs e) => File.Delete(file);
     }
+
+    // Windows gives a program the PATH as it was when the program started. Without this, a CLI installed while AndyTV is
+    // open isn't found until AndyTV restarts.
+    private static void RefreshPath()
+    {
+        var path = Environment.GetEnvironmentVariable("PATH");
+        var added = Folders(Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine))
+            .Concat(Folders(Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User)))
+            .Except(Folders(path), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (added.Count > 0)
+        {
+            Environment.SetEnvironmentVariable("PATH", string.Join(Path.PathSeparator, [path, .. added]));
+        }
+
+        static string[] Folders(string path) =>
+            path?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+    }
+
+    // Who answers, the first time one does, and null after that. The menu can't tell whether a plan is signed in.
+    public string Introduce(Result result)
+    {
+        if (_introduced)
+        {
+            return null;
+        }
+        _introduced = true;
+        var first = NameOf(result.Attempts[0].Model);
+        var who = NameOf(result.Route.Model);
+        // An own config can try the same model twice, such as on a plan and then with an API key.
+        return result.Attempts.Count > 1 && first != who
+            ? $"{first} can't answer, so {who} is watching for commercials"
+            : $"{who} is watching for commercials";
+    }
+
+    private static string NameOf(string model) =>
+        Models.Where(choice => choice.Model == model).Select(choice => choice.Name).FirstOrDefault() ?? model;
 
     // Who answered and what's left of the plan: "claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left".
     public static string Describe(Result result)

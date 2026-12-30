@@ -2,17 +2,18 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AndyTV.Data.Models;
-using AndyTV.Data.Services;
 using Herrick.AI;
 
 namespace AndyTV;
 
-// The AI that looks for commercials and what it's asked. Both boxes start with the default, and blank means the default.
+// The AI that looks for commercials and what it's asked. The config box starts with the menu's pick, and changing it makes
+// it your own. Blank means the pick for the config, and the default for the prompt.
 sealed partial class AiSettingsForm : Form
 {
     private const string HelpUrl = $"{UpdateService.RepoUrl}#-ai-settings";
 
     private readonly LocalConfig _config;
+    private readonly string _pickedConfig;
     private readonly Func<Task<byte[]>> _takePicture;
     private readonly Func<string> _channelName;
 
@@ -26,6 +27,7 @@ sealed partial class AiSettingsForm : Form
     public AiSettingsForm(LocalConfig config, Func<Task<byte[]>> takePicture, Func<string> channelName)
     {
         _config = config;
+        _pickedConfig = CommercialAi.ConfigFor(config.AiModel);
         _takePicture = takePicture;
         _channelName = channelName;
 
@@ -36,14 +38,14 @@ sealed partial class AiSettingsForm : Form
         Padding = new Padding(12);
         StartPosition = FormStartPosition.CenterParent;
 
-        _aiConfig.Text = (config.AiConfig ?? CommercialAi.DefaultConfig).ReplaceLineEndings();
+        _aiConfig.Text = CommercialAi.ConfigInUse(config).ReplaceLineEndings();
         _prompt.Text = (config.CommercialPrompt ?? CommercialPrompt.Default).ReplaceLineEndings();
         _status.Text = "Test sends one small picture of the channel to the AI.";
         _test.Click += async (_, _) => await Test();
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1 };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        AddRow(Header("AI config (Herrick.AI)", _aiConfig, CommercialAi.DefaultConfig));
+        AddRow(Header("AI config (Herrick.AI)", _aiConfig, _pickedConfig));
         AddRow(_aiConfig, new RowStyle(SizeType.Percent, 50));
         AddRow(Header("Prompt", _prompt, CommercialPrompt.Default));
         AddRow(_prompt, new RowStyle(SizeType.Percent, 50));
@@ -145,7 +147,15 @@ sealed partial class AiSettingsForm : Form
         {
             return;
         }
-        _config.AiConfig = Changed(_aiConfig, CommercialAi.DefaultConfig);
+        if (Changed(_aiConfig, _pickedConfig) is { } own)
+        {
+            _config.AiConfig = own;
+            _config.AiModel = null;
+        }
+        else if (CommercialAi.UsesOwnConfig(_config))
+        {
+            _config.AiConfig = null;
+        }
         _config.CommercialPrompt = Changed(_prompt, CommercialPrompt.Default);
         DialogResult = DialogResult.OK;
     }
@@ -155,7 +165,7 @@ sealed partial class AiSettingsForm : Form
     {
         try
         {
-            return new CommercialAi(Changed(_aiConfig, CommercialAi.DefaultConfig), Changed(_prompt, CommercialPrompt.Default));
+            return new CommercialAi(Changed(_aiConfig, _pickedConfig) ?? _pickedConfig, Changed(_prompt, CommercialPrompt.Default));
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {

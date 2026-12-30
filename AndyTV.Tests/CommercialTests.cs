@@ -1,5 +1,3 @@
-using AndyTV.Data.Services;
-
 namespace AndyTV.Tests;
 
 [TestClass]
@@ -7,84 +5,210 @@ public sealed class CommercialTests
 {
     private static readonly DateTime Start = new(2026, 12, 30, 17, 0, 0);
 
-    private readonly CommercialTracker _tracker = new("Fox News", Start);
+    private CommercialTracker _tracker;
+    private readonly List<string> _log = [];
     private DateTime _now = Start;
 
-    // One answer every 3 seconds: s = show, c = commercial, u = unsure.
-    private void Answer(string answers)
+    // What AndyTV's sound is doing, as the player would have it.
+    private bool _muted;
+
+    public CommercialTests() => _tracker = new("Fox News", false, Start, muted => _muted = muted, _log.Add);
+
+    // One answer after another, a second each unless said otherwise: s = show, c = commercial, u = unsure.
+    private void Answer(string answers, int seconds = 1)
     {
         foreach (var letter in answers)
         {
-            _now = _now.AddSeconds(3);
+            _now = _now.AddSeconds(seconds);
             var answer = letter switch
             {
                 's' => CommercialAnswer.Show,
                 'c' => CommercialAnswer.Commercial,
                 _ => CommercialAnswer.Unsure,
             };
-            _tracker.Add(answer, TimeSpan.FromSeconds(2), _now);
+            _tracker.Add(answer, TimeSpan.FromSeconds(seconds), _now);
+            _tracker.Tick(_now);
         }
     }
 
+    private void Press(bool mute)
+    {
+        _muted = mute;
+        _tracker.SetByYou(mute, _now);
+    }
+
     [TestMethod]
-    [DataRow("c", false, DisplayName = "One commercial answer isn't enough")]
-    [DataRow("cc", true, DisplayName = "Two in a row start a break")]
-    [DataRow("cscs", false, DisplayName = "Taking turns starts nothing")]
-    [DataRow("cuc", true, DisplayName = "An unsure answer between two doesn't count")]
-    [DataRow("ccsc", true, DisplayName = "One show answer doesn't end a break")]
-    [DataRow("ccss", false, DisplayName = "Two in a row end it")]
-    [DataRow("ccuuu", true, DisplayName = "Unsure answers don't end it")]
-    public void ABreakFollowsTheAnswers(string answers, bool inBreak)
+    [DataRow("cc", false, DisplayName = "Two commercial answers aren't enough")]
+    [DataRow("ccc", true, DisplayName = "Three in a row mute")]
+    [DataRow("ccscc", false, DisplayName = "A show answer in between starts the count again")]
+    [DataRow("cucc", true, DisplayName = "An unsure one doesn't")]
+    [DataRow("cccsss", true, DisplayName = "Two seconds of the show don't unmute")]
+    [DataRow("cccssss", false, DisplayName = "Three do")]
+    [DataRow("cccssscsss", true, DisplayName = "A commercial answer in between starts those again")]
+    [DataRow("cccuuuuu", true, DisplayName = "Unsure answers don't unmute")]
+    [DataRow("cccssssccc", true, DisplayName = "The next commercial is muted too")]
+    public void TheSoundFollowsTheAnswers(string answers, bool muted)
     {
         Answer(answers);
-        Assert.AreEqual(inBreak, _tracker.InBreak);
+        Assert.AreEqual(muted, _muted);
+        Assert.AreEqual(muted, _tracker.Muted);
     }
 
     [TestMethod]
-    public void TheLineCountsTheAnswersAndSaysWhenItWouldHaveMuted()
+    public void AnAiThatTakesLongerNeedsFewerAnswersToUnmute()
     {
-        Answer("scccuss");
+        Answer("ccc", 3);
+        Assert.IsTrue(_muted);
+        Answer("s", 3);
+        Assert.IsTrue(_muted);
+        Answer("s", 3);
+        Assert.IsFalse(_muted);
+    }
+
+    [TestMethod]
+    public void WhatYouMuteStaysMuted()
+    {
+        Press(mute: true);
+        Answer("sccccssss");
+        Assert.IsTrue(_muted);
+        Assert.IsFalse(_tracker.Muted);
+    }
+
+    [TestMethod]
+    public void AChannelThatComesOnMutedStaysMuted()
+    {
+        _muted = true;
+        _tracker = new("Fox News", true, Start, muted => _muted = muted, _log.Add);
+        Answer("cccssss");
+        Assert.IsTrue(_muted);
+        Assert.IsEmpty(_log);
+    }
+
+    [TestMethod]
+    public void YourMuteInTheMiddleOfACommercialStaysToo()
+    {
+        Answer("ccc");
+        Press(mute: true);
+        Answer("cssss");
+        Assert.IsTrue(_muted);
+    }
+
+    [TestMethod]
+    public void ACommercialYouUnmuteStaysOn()
+    {
+        Answer("ccc");
+        Press(mute: false);
+        // The show answers here are wrong, so the commercial answers after them are the same break.
+        Answer("ccccsssscccc");
+        Assert.IsFalse(_muted);
+    }
+
+    [TestMethod]
+    public void TheNextBreakIsMutedAgainAfterYouUnmutedOne()
+    {
+        Answer("ccc");
+        Press(mute: false);
+        Answer("cccssss" + new string('s', 60) + "ccc");
+        Assert.IsTrue(_muted);
+    }
+
+    [TestMethod]
+    public void TheSoundComesBackWhenTheAnswersStop()
+    {
+        Answer("ccc");
+        _tracker.Tick(_now.AddSeconds(19));
+        Assert.IsTrue(_muted);
+        _tracker.Tick(_now.AddSeconds(20));
+        Assert.IsFalse(_muted);
+
+        _now = _now.AddSeconds(60);
+        Answer("cc");
+        Assert.IsFalse(_muted);
+        Answer("c");
+        Assert.IsTrue(_muted);
+    }
+
+    [TestMethod]
+    public void AClickRightAfterAMuteWasMeantToMuteToo()
+    {
+        Assert.IsFalse(_tracker.JustChanged(_now));
+        Answer("ccc");
+        Assert.IsTrue(_tracker.JustChanged(_now.AddSeconds(0.9)));
+        Assert.IsFalse(_tracker.JustChanged(_now.AddSeconds(1)));
+        Answer("ssss");
+        Assert.IsTrue(_tracker.JustChanged(_now));
+    }
+
+    [TestMethod]
+    public void EveryMuteIsLoggedWithWhoDidIt()
+    {
+        Answer("cccssss");
+        Answer("ccc");
+        Press(mute: false);
+        Press(mute: true);
+        _tracker.Tick(_now.AddSeconds(20));
+        Assert.AreEqual(
+            """
+            Muted Fox News at 5:00:03 PM
+            Unmuted Fox News at 5:00:07 PM, after 4 s
+            Muted Fox News at 5:00:10 PM
+            You unmuted Fox News at 5:00:10 PM, after 0 s
+            You muted Fox News at 5:00:10 PM
+            """.ReplaceLineEndings("\n"),
+            string.Join('\n', _log));
+    }
+
+    [TestMethod]
+    public void TheLineAddsUpEverythingSinceTheChannelCameOn()
+    {
+        Answer("succc");
         Assert.IsTrue(_tracker.AddFailure());
         Assert.IsFalse(_tracker.AddFailure());
+        _now = _now.AddSeconds(65);
         Assert.AreEqual(
-            "Fox News, 5:00:00 PM to 5:00:30 PM: 3 show, 3 commercial, 1 unsure, 2 failed, 2.0 s an answer. "
-                + "Would have muted 5:00:09 PM to 5:00:21 PM.",
-            _tracker.TakeLine(Start.AddSeconds(30)));
-    }
-
-    [TestMethod]
-    public void ABreakThatOutlastsALineIsFinishedInTheNext()
-    {
-        Answer("cc");
-        Assert.AreEqual(
-            "Fox News, 5:00:00 PM to 5:00:06 PM: 2 commercial, 2.0 s an answer. Would have muted 5:00:06 PM (still on).",
+            "Fox News, 5:00:00 PM to 5:01:10 PM: 5 answered (1 show, 3 commercial, 1 unsure), 2 failed, 1.0 s an answer. "
+                + "Muted once, for 1 min 5 s.",
             _tracker.TakeLine(_now));
-        Answer("css");
+
+        Press(mute: false);
+        Answer("ss");
         Assert.AreEqual(
-            "Fox News, 5:00:06 PM to 5:00:15 PM: 2 show, 1 commercial, 2.0 s an answer. Would have muted 5:00:06 PM to 5:00:15 PM.",
+            "Fox News, 5:00:00 PM to 5:01:12 PM: 7 answered (3 show, 3 commercial, 1 unsure), 2 failed, 1.0 s an answer. "
+                + "Muted once, for 1 min 5 s, and you undid 1.",
             _tracker.TakeLine(_now));
     }
 
     [TestMethod]
-    public void ALineComesEveryFiveMinutesAndOnlyWhenSomethingWasChecked()
+    public void ALineComesEveryFiveMinutesEvenWhenNothingCouldBeChecked()
     {
         Assert.IsFalse(_tracker.IsLineDue(Start.AddMinutes(4.9)));
         Assert.IsTrue(_tracker.IsLineDue(Start.AddMinutes(5)));
-        Assert.IsNull(_tracker.TakeLine(Start.AddMinutes(5)));
-        Assert.IsFalse(_tracker.IsLineDue(Start.AddMinutes(6)));
+        Assert.AreEqual(
+            "Fox News, 5:00:00 PM to 5:05:00 PM: 0 answered (0 show, 0 commercial, 0 unsure), 0 failed. Nothing muted.",
+            _tracker.TakeLine(Start.AddMinutes(5)));
+        Assert.IsFalse(_tracker.IsLineDue(Start.AddMinutes(9.9)));
+    }
+
+    [TestMethod]
+    public void AChannelYouLeaveEarlyGetsALineOnlyIfItWasChecked()
+    {
+        Assert.IsNull(_tracker.TakeLine(Start.AddSeconds(2)));
 
         Assert.IsTrue(_tracker.AddFailure());
-        Assert.AreEqual("Fox News, 5:05:00 PM to 5:10:00 PM: 1 failed.", _tracker.TakeLine(Start.AddMinutes(10)));
+        Assert.IsFalse(_tracker.AddFailure());
+        Assert.AreEqual(
+            "Fox News, 5:00:00 PM to 5:01:00 PM: 0 answered (0 show, 0 commercial, 0 unsure), 2 failed. Nothing muted.",
+            _tracker.TakeLine(Start.AddMinutes(1)));
         // The next failure is the first one again.
         Assert.IsTrue(_tracker.AddFailure());
     }
 
     [TestMethod]
-    [DataRow("show", CommercialAnswer.Show)]
-    [DataRow("**Commercial.** The frame is an ad for a TV show.", CommercialAnswer.Commercial)]
-    [DataRow("Unsure", CommercialAnswer.Unsure)]
-    [DataRow("I can't tell from this.", CommercialAnswer.Unsure)]
-    [DataRow("It shows a car.", CommercialAnswer.Unsure)]
-    public void AnAnswerIsTheFirstOfTheThreeWords(string text, CommercialAnswer answer) =>
-        Assert.AreEqual(answer, CommercialPrompt.Read(text));
+    [DataRow("show", nameof(CommercialAnswer.Show))]
+    [DataRow("**Commercial.** The frame is an ad for a TV show.", nameof(CommercialAnswer.Commercial))]
+    [DataRow("Unsure", nameof(CommercialAnswer.Unsure))]
+    [DataRow("I can't tell from this.", nameof(CommercialAnswer.Unsure))]
+    [DataRow("It shows a car.", nameof(CommercialAnswer.Unsure))]
+    public void AnAnswerIsTheFirstOfTheThreeWords(string text, string answer) =>
+        Assert.AreEqual(answer, CommercialPrompt.Read(text).ToString());
 }

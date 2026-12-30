@@ -32,6 +32,7 @@ internal sealed class PlayerForm : Form
     private readonly ToolStripSeparator _recentSeparator = new();
     private readonly ToolStripSeparator _favoritesSeparator = new();
 
+    private readonly LocalStorageProvider _storage = new();
     private readonly LocalConfigService _configService;
     private readonly LocalConfig _config;
     private readonly PlaylistService _playlistService;
@@ -84,8 +85,19 @@ internal sealed class PlayerForm : Form
     private readonly System.Windows.Forms.Timer _sleepTimer = new();
     private ToolStripMenuItem _sleepOffItem;
 
+    // Your own mute, apart from the one for commercials. Saved, because Windows starts AndyTV with its last mute, and
+    // that one could be for a commercial.
+    private const string MutedFile = "muted.json";
+    private bool _muted;
+
+    // VLC drops a mute or unmute while a stream has no sound yet, so it's kept here and set again once there is.
+    private bool? _muteAgain;
+
     // Not saved, so a new session never uses the AI until it's turned on again.
-    private readonly ToolStripMenuItem _commercialTestItem = new("Commercial Test Mode") { CheckOnClick = true };
+    private readonly ToolStripMenuItem _muteCommercialsItem = new("Mute Commercials") { CheckOnClick = true };
+    private CommercialAi _commercialAi;
+
+    // One for each channel, while that's on.
     private CommercialWatcher _commercialWatcher;
 
     // LibVLC play/stop block for seconds (vout teardown, network probing), which deadlocks the
@@ -94,13 +106,12 @@ internal sealed class PlayerForm : Form
 
     public PlayerForm()
     {
-        var storage = new LocalStorageProvider();
-        _configService = new LocalConfigService(storage);
+        _configService = new LocalConfigService(_storage);
         _config = _configService.Load();
-        _playlistService = new PlaylistService(storage);
-        _recentService = new RecentChannelService(storage);
-        _recentSearchService = new RecentSearchService(storage);
-        _favoriteService = new FavoriteChannelService(storage);
+        _playlistService = new PlaylistService(_storage);
+        _recentService = new RecentChannelService(_storage);
+        _recentSearchService = new RecentSearchService(_storage);
+        _favoriteService = new FavoriteChannelService(_storage);
 
         Text = AppVersionName;
         // The embedded .ico has every size, so the window icon stays sharp at any DPI.
@@ -133,15 +144,18 @@ internal sealed class PlayerForm : Form
             EnableMouseInput = false,
             EnableKeyInput = false,
         };
+        _muted = _storage.ReadJson<bool>(MutedFile);
+        MutePlayer(_muted);
 
         _healthTimer.Tick += OnHealthTick;
         _sleepTimer.Tick += OnSleepTimer;
 
         _mediaPlayer.Playing += OnPlaying;
 
-        _muteItem.Click += (_, _) => _mediaPlayer.Mute = !_mediaPlayer.Mute;
+        // Does what it says, even when a commercial was muted while the menu was open.
+        _muteItem.Click += (_, _) => SetMute(_muteItem.Text == "Mute");
         _addFavoriteItem.Click += (_, _) => AddCurrentFavorite();
-        _commercialTestItem.CheckedChanged += (_, _) => RestartCommercialTest();
+        _muteCommercialsItem.CheckedChanged += (_, _) => RestartCommercialWatcher();
 
         _videoView = new VideoView
         {
@@ -161,7 +175,10 @@ internal sealed class PlayerForm : Form
         _menu.Opening += (_, _) =>
         {
             _menuOpen = true;
-            _muteItem.Text = _mediaPlayer.Mute ? "Unmute" : "Mute";
+            _muteItem.Text =
+                _muted ? "Unmute"
+                : MutedForCommercial ? "Unmute (Commercial)"
+                : "Mute";
             UpdateCursor();
         };
         _menu.Closing += (_, _) =>
@@ -220,7 +237,7 @@ internal sealed class PlayerForm : Form
         }
         else if (e.Button == MouseButtons.Middle)
         {
-            _mediaPlayer.Mute = !_mediaPlayer.Mute;
+            ToggleMute();
         }
         else if (
             e.Button == MouseButtons.Right
@@ -404,8 +421,8 @@ internal sealed class PlayerForm : Form
         manage.DropDownItems.Add(_addFavoriteItem);
         manage.DropDownItems.Add("Favorites\u2026", null, (_, _) => ManageFavorites());
         manage.DropDownItems.Add(new ToolStripSeparator());
-        manage.DropDownItems.Add("AI Settings\u2026", null, (_, _) => ShowAiSettings());
-        manage.DropDownItems.Add(_commercialTestItem);
+        manage.DropDownItems.Add(_muteCommercialsItem);
+        manage.DropDownItems.Add(BuildCommercialAiMenu());
         manage.DropDownItems.Add(new ToolStripSeparator());
         manage.DropDownItems.Add(
             "Check for Updates",
@@ -434,6 +451,48 @@ internal sealed class PlayerForm : Form
         _menu.Items.Add(_favoritesSeparator);
         _menu.Items.Add(_recentSeparator);
         RebuildFavorites();
+    }
+
+    // Which AI looks for commercials, and its settings.
+    private ToolStripMenuItem BuildCommercialAiMenu()
+    {
+        var menu = new ToolStripMenuItem("Commercial AI");
+        var provider = CommercialAi.Models[0].Provider;
+        foreach (var model in CommercialAi.Models)
+        {
+            if (model.Provider != provider)
+            {
+                menu.DropDownItems.Add(new ToolStripSeparator());
+                provider = model.Provider;
+            }
+            menu.DropDownItems.Add(model.Name, null, (_, _) => PickCommercialAi(model.Name));
+        }
+        var own = menu.DropDownItems.Add("Your Own Config", null, (_, _) => PickCommercialAi(null));
+        menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add("AI Settings\u2026", null, (_, _) => ShowAiSettings());
+
+        // AI Settings can change it too.
+        menu.DropDownOpening += (_, _) =>
+        {
+            own.Visible = _config.AiConfig is not null;
+            var inUse = CommercialAi.UsesOwnConfig(_config) ? own.Text : _config.AiModel ?? CommercialAi.Models[0].Name;
+            foreach (var item in menu.DropDownItems.OfType<ToolStripMenuItem>())
+            {
+                item.Checked = item.Text == inUse;
+            }
+        };
+        return menu;
+    }
+
+    private void PickCommercialAi(string name)
+    {
+        if (name == _config.AiModel)
+        {
+            return;
+        }
+        _config.AiModel = name;
+        _configService.Save(_config);
+        RestartCommercialWatcher();
     }
 
     private static ToolStripMenuItem BuildStartupItem()
@@ -564,7 +623,7 @@ internal sealed class PlayerForm : Form
         CheckOnly(_sleepOffItem);
         if (_config.SleepAction == SleepAction.Mute)
         {
-            _mediaPlayer.Mute = true;
+            SetMute(true);
         }
         else if (_config.SleepAction == SleepAction.StopPlayback)
         {
@@ -572,6 +631,7 @@ internal sealed class PlayerForm : Form
             _current = null;
             _pending = null;
             UpdateCursor();
+            StopCommercialWatcher();
             RunPlayback(() => _mediaPlayer.Stop());
         }
         else
@@ -812,40 +872,82 @@ internal sealed class PlayerForm : Form
         if (form.ShowDialog(this) == DialogResult.OK)
         {
             _configService.Save(_config);
-            RestartCommercialTest();
+            RestartCommercialWatcher();
         }
     }
 
-    // Follows the menu item, and picks up new AI settings.
-    private void RestartCommercialTest()
+    // Follows the menu, and picks up new AI settings.
+    private void RestartCommercialWatcher()
     {
-        _commercialWatcher?.Stop();
-        _commercialWatcher = null;
-        if (!_commercialTestItem.Checked)
+        StopCommercialWatcher();
+        _commercialAi = null;
+        StartCommercialWatcher();
+    }
+
+    private void StartCommercialWatcher()
+    {
+        if (!_muteCommercialsItem.Checked || _commercialWatcher is not null || Playing is not { } channel)
         {
             return;
         }
 
         try
         {
-            _commercialWatcher = new CommercialWatcher(
-                new CommercialAi(_config.AiConfig, _config.CommercialPrompt),
-                () => Playing,
-                TakePicture,
-                () => ShowToast("The AI isn't answering. Try Test in AI Settings."));
+            // Kept from one channel to the next, along with what it knows about which AI answers.
+            _commercialAi ??= new CommercialAi(CommercialAi.ConfigInUse(_config), _config.CommercialPrompt);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
             // AI Settings only saves a config that works, so this one was edited elsewhere or an update dropped something in it.
-            _commercialTestItem.Checked = false;
+            _muteCommercialsItem.Checked = false;
             MessageBox.Show(this, $"The AI config won't work: {ex.Message}", "AI Settings", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
         }
+        _commercialWatcher = new CommercialWatcher(
+            _commercialAi, channel.DisplayName, _muted, TakePicture, MutePlayer, ShowToast);
+    }
+
+    // Its mute ends with it.
+    private void StopCommercialWatcher()
+    {
+        if (MutedForCommercial)
+        {
+            MutePlayer(false);
+        }
+        _commercialWatcher?.Stop();
+        _commercialWatcher = null;
+    }
+
+    private bool MutedForCommercial => _commercialWatcher?.Muted == true;
+
+    private void ToggleMute()
+    {
+        // Right after a commercial was muted or unmuted, the click was on its way to do the same.
+        if (_commercialWatcher?.JustChanged != true)
+        {
+            SetMute(!_muted && !MutedForCommercial);
+        }
+    }
+
+    // Your own mute or unmute, which Mute Commercials leaves alone.
+    private void SetMute(bool muted)
+    {
+        _muted = muted;
+        MutePlayer(muted);
+        _commercialWatcher?.SetByYou(muted);
+        _storage.WriteJson(MutedFile, muted);
+    }
+
+    private void MutePlayer(bool muted)
+    {
+        _mediaPlayer.Mute = muted;
+        _muteAgain = muted;
     }
 
     // The channel on screen, or null while one is still connecting.
     private Channel Playing => _pending is null ? _current : null;
 
-    // A small JPEG of the video for the AI, or null when there's none to take.
+    // A small JPEG of the video for the AI, or null when there's none, such as while a stream connects or buffers.
     private async Task<byte[]> TakePicture()
     {
         if (Playing is null)
@@ -859,7 +961,7 @@ internal sealed class PlayerForm : Form
             var file = Path.Combine(Path.GetTempPath(), $"AndyTV-{Guid.NewGuid():N}.png");
             try
             {
-                // VLC only writes PNG files, and can report success without one.
+                // VLC only writes PNG files, and reports success without one when the video stands still.
                 if (_mediaPlayer.TakeSnapshot(0, file, PictureWidth, 0) && File.Exists(file))
                 {
                     // Much smaller than the PNG, so the checks don't compete with the stream for the connection.
@@ -928,6 +1030,8 @@ internal sealed class PlayerForm : Form
 
     private async void OnHealthTick(object sender, EventArgs e)
     {
+        _commercialWatcher?.Tick();
+
         // Skip while VLC is still busy so checks and restarts never pile up behind a slow call.
         if (_current is not { } current || !_playback.IsCompleted)
         {
@@ -947,11 +1051,16 @@ internal sealed class PlayerForm : Form
         });
         await _playback;
 
-        if (
-            !IsDisposed
-            && current == _current
-            && (_videoLate || _healthMonitor.IsStalled(stats.PlayedAudioBuffers, stats.DisplayedPictures, ended))
-        )
+        if (IsDisposed || current != _current)
+        {
+            return;
+        }
+        if (_muteAgain is { } muted && stats.PlayedAudioBuffers > 0)
+        {
+            _mediaPlayer.Mute = muted;
+            _muteAgain = null;
+        }
+        if (_videoLate || _healthMonitor.IsStalled(stats.PlayedAudioBuffers, stats.DisplayedPictures, ended))
         {
             Logger.Warn($"[HEALTH] No playback progress, restarting {current.DisplayName}");
             Play(current);
@@ -978,6 +1087,11 @@ internal sealed class PlayerForm : Form
 
     private void Play(Channel channel)
     {
+        // The same channel restarting keeps its checks.
+        if (channel != _current)
+        {
+            StopCommercialWatcher();
+        }
         _current = channel;
         _pending = channel;
         UpdateCursor();
@@ -1021,6 +1135,7 @@ internal sealed class PlayerForm : Form
         UpdateCursor();
         RefreshRecent();
         ShowToast(played.DisplayName);
+        StartCommercialWatcher();
     }
 
     // Brief, and replaces the one before: the channel's name when the wheel picks one and when one starts playing.

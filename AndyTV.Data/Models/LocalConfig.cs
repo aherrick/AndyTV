@@ -10,7 +10,9 @@ public class LocalConfig
     public int? NetworkBufferMilliseconds { get; set; }
     public SleepAction SleepAction { get; set; }
 
-    // A Herrick.AI config (its ai.json) and what the AI is asked about commercials; null = the default for each.
+    // The AI that looks for commercials, by its name in the menu. Null = the Herrick.AI config (its ai.json) below, or the
+    // default when that's null too. The prompt is what it's asked; null = the default.
+    public string AiModel { get; set; }
     public string AiConfig { get; set; }
     public string CommercialPrompt { get; set; }
 }
