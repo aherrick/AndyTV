@@ -279,7 +279,7 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
             // TBA start times carry a placeholder with timeValid=false.
             var timeValid = IsTrue(competition, "timeValid");
             string[] networks = competition.TryGetProperty("broadcasts", out var broadcasts)
-                ? [.. broadcasts.EnumerateArray().SelectMany(b => b.GetProperty("names").EnumerateArray()).Select(n => n.GetString())]
+                ? [.. broadcasts.EnumerateArray().SelectMany(b => b.GetProperty("names").EnumerateArray()).Select(n => NetworkName(n.GetString()))]
                 : [];
             var neutralSite = IsTrue(competition, "neutralSite");
             events.Add(
@@ -300,6 +300,17 @@ public sealed class SportsEventService(HttpClient httpClient, ILogger<SportsEven
         }
         return events;
     }
+
+    // ESPN cuts "Network" short in these, which the model then copies into its sentences. Regional names such as "Spectrum
+    // Sports Net" really end that way.
+    private static string NetworkName(string name) =>
+        name switch
+        {
+            "USA Net" => "USA Network",
+            "NFL Net" => "NFL Network",
+            "NHL Net" => "NHL Network",
+            _ => name,
+        };
 
     // ESPN's round headline, series summary, and (neutral sites only) venue city, e.g. "ALDS - Game 5 · Series tied 2-2"; null when none exist.
     private static string Note(JsonElement competition, bool neutralSite)

@@ -320,18 +320,24 @@ function arrange(panel) {
 }
 
 const plan = panels.get("plan");
-const steps = $$(".slot", plan).map((el) => ({ el, sport: el.dataset.sport, time: el.querySelector("time").dateTime }));
+const steps = $$(".slot", plan).map((el) => ({ el, sport: el.dataset.sport, time: el.querySelector("time").dateTime, top: el.matches(".top-pick") }));
 let planView = "now";
 
-// On its own day the plan opens on the step to watch now: the last one to start while it may still be on, or else the
-// next. The switch to the full day shows once that leaves something out.
+// On its own day the plan opens on the step to watch now: the No. 1 game while it may still be on, so that a later start
+// never hides it, or else the last one to start while that may be, or else the next. The switch to the full day shows once
+// that leaves something out.
 function arrangePlan() {
   if (!steps.length) return;
   const now = Date.now();
   const pageDay = document.body.dataset.path.slice(1, -1).replaceAll("/", "-");
   const live = today([pageDay], now) !== null;
-  let from = live ? steps.findLastIndex((step) => Date.parse(step.time) <= now) : 0;
-  if (from >= 0 && !mayBeOn(Date.parse(steps[from].time), steps[from].sport, now)) from++;
+  const started = (step) => Date.parse(step.time) <= now;
+  const on = (step) => started(step) && mayBeOn(Date.parse(step.time), step.sport, now);
+  let from = live ? steps.findIndex((step) => step.top && on(step)) : 0;
+  if (from < 0) {
+    from = steps.findLastIndex(started);
+    if (from >= 0 && !on(steps[from])) from++;
+  }
   const split = live && from > 0 && from < steps.length;
   const first = split && planView === "now" ? from : 0;
   steps.forEach((step, i) => (step.el.hidden = i < first));

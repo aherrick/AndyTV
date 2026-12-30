@@ -89,15 +89,14 @@ public static partial class SportsFormat
         return string.Join(" · ", e is { NeutralSite: true } ? parts.SkipLast(1) : parts);
     }
 
-    // A matchup as a heading, in full names and words: "Duke Blue Devils vs No. 16 Arizona Wildcats", "Edmonton Oilers at
+    // A matchup as a heading, in full names and words: "Duke Blue Devils vs #16 Arizona Wildcats", "Edmonton Oilers at
     // Washington Capitals". A game with no event in the feed uses the names it has.
     public static string Heading(WatchlistGame game, List<SportsEvent> events) =>
-        CollegeRank().Replace(InWords(events.FindGame(game.Matchup, game.StartTimeIso)?.FullMatchup ?? game.Matchup), "No. $1 ");
+        InWords(events.FindGame(game.Matchup, game.StartTimeIso)?.FullMatchup ?? game.Matchup);
 
-    // A matchup where there's little room, in ESPN's short team names and without college rankings: "Duke vs Arizona",
-    // "Oilers @ Capitals".
+    // A matchup where there's little room, in ESPN's short team names: "Duke vs #16 Arizona", "Oilers @ Capitals".
     public static string ShortName(WatchlistGame game, List<SportsEvent> events) =>
-        CollegeRank().Replace(events.FindGame(game.Matchup, game.StartTimeIso)?.ShortMatchup ?? game.Matchup, "");
+        events.FindGame(game.Matchup, game.StartTimeIso)?.ShortMatchup ?? game.Matchup;
 
     // "Oilers at Capitals" for "Oilers @ Capitals".
     public static string InWords(string matchup) => matchup.Replace(" @ ", " at ");
@@ -116,9 +115,6 @@ public static partial class SportsFormat
         string.IsNullOrWhiteSpace(network)
             ? []
             : [.. network.Split([',', '/'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct()];
-
-    [GeneratedRegex(@"#(\d+) ")]
-    private static partial Regex CollegeRank();
 
     // As many of a text's first sentences as fit in length characters, so a fixed-size card doesn't stop mid-sentence.
     // A first sentence that's too long by itself stays whole, for the card to clamp.

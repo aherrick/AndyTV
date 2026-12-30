@@ -203,6 +203,11 @@ document.fonts.load("700 1em 'DM Sans'").catch(() => {})
         box.style.setProperty("--scale", scale);
       }
     }
+    // The names in the lineup shrink together until the longest matchup isn't cut off.
+    const names = [...document.querySelectorAll(".lineup b")];
+    for (let size = .98; names.some(name => name.scrollWidth > name.clientWidth); size -= .02) {
+      names.forEach(name => name.style.fontSize = `${size}em`);
+    }
     document.documentElement.classList.add("ready");
   });
 </script>

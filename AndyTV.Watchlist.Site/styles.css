@@ -765,6 +765,7 @@ svg.star {
 
   font-size: 0.74rem;
   line-height: 1.6;
+  text-wrap: balance;
 }
 
 .lead .title {
@@ -1979,8 +1980,12 @@ svg.star {
     width: 47%;
     margin: 0;
 
-    mask-image: linear-gradient(90deg, transparent, #000 25%), linear-gradient(transparent, #000 5%);
+    /* top.txt keeps the landmarks out of the outer 10%, so a longer fade would dim them */
+    mask-image: linear-gradient(90deg, transparent, #000 12%), linear-gradient(transparent, #000 5%);
     mask-composite: intersect;
+
+    /* At some zoom levels the fade misses the first pixel, which leaves a thin line */
+    clip-path: inset(0 0 0 1px);
   }
 
   /* Upcoming's days in one line each */

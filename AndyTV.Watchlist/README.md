@@ -54,8 +54,10 @@ Top 20 it opens All. The browser remembers whether the lists show cards or lines
 The Plan tab shows the watch plan's `headline` and `summary` in a banner, then each step's `instruction` beside its second
 game and `secondScreen`. An edition saved before `headline` and `secondScreen` were asked for leaves them out. Its headings
 use full team names ("Army Black Knights vs Virginia Tech Hokies"), saved with each event. On its own day the plan opens on
-the step to watch now. The summary is one or two short paragraphs. The Game Plan card for Instagram and X shows only the
-headline, the plan's games and the summary's last sentence, so the prompt asks for that sentence to be the advice.
+the step to watch now, which is the No. 1 game for as long as it may still be on. The summary is one or two short paragraphs.
+It ends on the best late game, or on the day's main advice when nothing starts after the No. 1 game. The Game Plan card for
+Instagram and X shows only the headline, the plan's games and that last sentence, so the prompt asks for one that is clear
+on its own.
 
 ## Illustrations
 
