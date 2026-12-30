@@ -14,6 +14,7 @@
 - ⭐ Create and manage **Favorites** for one-click channel switching  
 - 🕑 Remembers your most recently watched channels  
 - 🔄 Auto-update support via GitHub Releases  
+- 🤖 Spots commercials with your own AI (test mode)  
 
 > ⚠️ **Note:** AndyTV does **not** include or ship with any IPTV channels or playlists.  
 > You must provide your own M3U playlist — either a remote URL from your IPTV provider or a local `.m3u` file.
@@ -59,6 +60,36 @@ C:\Users\Andy\Playlists\tv.m3u
 - **SmartGroup** – group feeds of the same channel or league together, largest groups first. Overrides GroupByFirstChar.
 - **NameFind / NameReplace** – optional regex pair applied to each channel title (for example, strip prefixes like `HD :` or remove `S01E01` when grouping episodic channels).
 
+## 🤖 AI Settings
+
+AndyTV can ask your own AI whether a channel is showing a commercial. This is a **test mode** for now: it mutes
+nothing, and only logs when it would have.
+
+**1. Sign in to an AI** on the PC that runs AndyTV. Either plan works:
+
+- **Claude:** `winget install Anthropic.ClaudeCode`, then `claude auth login`
+- **ChatGPT:** `winget install OpenAI.Codex`, then `codex login`
+
+**2. Test it.** Play a channel, open **Menu → Manage → AI Settings** and press **Test**. It says which AI answered, how
+long it took and how much of your plan is left.
+
+**3. Turn on Menu → Manage → Commercial Test Mode** and watch as usual. Every 3 seconds the AI gets one small picture
+of the channel, and every 5 minutes the log (**Menu → Manage → Logs**) gets one line:
+
+```
+[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 71 show, 26 commercial, 1 unsure, 1.9 s an answer. Would have muted 5:02:11 PM to 5:03:35 PM. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
+```
+
+It's off each time AndyTV starts, so it only uses your plan when you turn it on. Pictures go only to the AI you choose,
+and AndyTV deletes its copy after each answer.
+
+**AI Settings** has two boxes. Leave either one blank for its default:
+
+- **AI config** – a [Herrick.AI config](https://github.com/aherrick/Herrick.AI#settings), for any model or provider it
+  supports. The default tries Claude first, then ChatGPT, each on a small, cheap model. To keep an API key out of the
+  config, write `"${NAME}"` to read it from an environment variable.
+- **Prompt** – what the AI is asked about each picture. AndyTV adds the channel's name and how to answer.
+
 ## 🔄 Updates
 
 Use **Menu → Manage → Check for Updates** in an installed copy; it downloads the latest full package
@@ -80,6 +111,7 @@ AndyTV is built with a modern .NET toolchain and a few carefully chosen librarie
 - ⚡ **.NET 11 / C# 15** — modern performance and language features
 - 🖼️ **WinForms** — classic, lightweight Windows desktop UI  
 - 🎵 **LibVLCSharp** — handles reliable media playback  
+- 🤖 **Herrick.AI** — asks the AI plan or model you already have  
 - 📦 **Velopack** — simple auto-updates & packaging  
 - 🗂️ **System.Text.Json** — lightweight and fast JSON handling  
 - 🛠️ **GitHub Actions** — CI/CD for build, test, and publish workflows  

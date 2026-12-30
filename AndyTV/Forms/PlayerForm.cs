@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using AndyTV.Data.Models;
 using AndyTV.Data.Services;
 using LibVLCSharp.Shared;
@@ -68,6 +70,9 @@ internal sealed class PlayerForm : Form
     private const int WheelTurnMilliseconds = 600;
     private const int ChannelMenuPageSize = 250;
 
+    // Enough for the AI to read a score or a price; the height follows the video's shape.
+    private const int PictureWidth = 640;
+
     // Some providers put a whole event description in the channel name, which stretches the menu across the screen.
     private const int MaxChannelTextLength = 80;
 
@@ -78,6 +83,10 @@ internal sealed class PlayerForm : Form
     private readonly System.Windows.Forms.Timer _healthTimer = new() { Interval = 1000 };
     private readonly System.Windows.Forms.Timer _sleepTimer = new();
     private ToolStripMenuItem _sleepOffItem;
+
+    // Not saved, so a new session never uses the AI until it's turned on again.
+    private readonly ToolStripMenuItem _commercialTestItem = new("Commercial Test Mode") { CheckOnClick = true };
+    private CommercialWatcher _commercialWatcher;
 
     // LibVLC play/stop block for seconds (vout teardown, network probing), which deadlocks the
     // WinForms message loop. All callers are on the UI thread, so chaining keeps them in order.
@@ -104,6 +113,9 @@ internal sealed class PlayerForm : Form
             _config.DisableHardwareAcceleration ? "--avcodec-hw=none" : "--avcodec-hw=any",
             // ",any" falls back to automatic when the chosen output isn't available.
             _config.VideoOutput is { } vout ? $"--vout={vout},any" : "--vout=any",
+            // Without these VLC shows each picture taken for the AI, and its file name, over the video.
+            "--no-osd",
+            "--no-snapshot-preview",
         ];
         // Without plugins.dat VLC loads all ~320 plugin DLLs on every start. Writing it costs no more
         // than that, and each update replaces the install folder, so the first start after one rebuilds it.
@@ -129,6 +141,7 @@ internal sealed class PlayerForm : Form
 
         _muteItem.Click += (_, _) => _mediaPlayer.Mute = !_mediaPlayer.Mute;
         _addFavoriteItem.Click += (_, _) => AddCurrentFavorite();
+        _commercialTestItem.CheckedChanged += (_, _) => RestartCommercialTest();
 
         _videoView = new VideoView
         {
@@ -235,7 +248,7 @@ internal sealed class PlayerForm : Form
         {
             Play(next);
             // Named right away: a stream takes seconds to start, and silence invites another turn.
-            ShowChannelName(next);
+            ShowToast(next.DisplayName);
         }
         // Set last, so notches that queued up meanwhile are still part of this turn.
         _wheelTurnEnds = DateTime.UtcNow.AddMilliseconds(WheelTurnMilliseconds);
@@ -390,6 +403,9 @@ internal sealed class PlayerForm : Form
         manage.DropDownItems.Add(new ToolStripSeparator());
         manage.DropDownItems.Add(_addFavoriteItem);
         manage.DropDownItems.Add("Favorites\u2026", null, (_, _) => ManageFavorites());
+        manage.DropDownItems.Add(new ToolStripSeparator());
+        manage.DropDownItems.Add("AI Settings\u2026", null, (_, _) => ShowAiSettings());
+        manage.DropDownItems.Add(_commercialTestItem);
         manage.DropDownItems.Add(new ToolStripSeparator());
         manage.DropDownItems.Add(
             "Check for Updates",
@@ -790,6 +806,78 @@ internal sealed class PlayerForm : Form
         RebuildFavorites();
     }
 
+    private void ShowAiSettings()
+    {
+        using var form = new AiSettingsForm(_config, TakePicture, () => Playing?.DisplayName);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
+            _configService.Save(_config);
+            RestartCommercialTest();
+        }
+    }
+
+    // Follows the menu item, and picks up new AI settings.
+    private void RestartCommercialTest()
+    {
+        _commercialWatcher?.Stop();
+        _commercialWatcher = null;
+        if (!_commercialTestItem.Checked)
+        {
+            return;
+        }
+
+        try
+        {
+            _commercialWatcher = new CommercialWatcher(
+                new CommercialAi(_config.AiConfig, _config.CommercialPrompt),
+                () => Playing,
+                TakePicture,
+                () => ShowToast("The AI isn't answering. Try Test in AI Settings."));
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            // AI Settings only saves a config that works, so this one was edited elsewhere or an update dropped something in it.
+            _commercialTestItem.Checked = false;
+            MessageBox.Show(this, $"The AI config won't work: {ex.Message}", "AI Settings", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    // The channel on screen, or null while one is still connecting.
+    private Channel Playing => _pending is null ? _current : null;
+
+    // A small JPEG of the video for the AI, or null when there's none to take.
+    private async Task<byte[]> TakePicture()
+    {
+        if (Playing is null)
+        {
+            return null;
+        }
+
+        byte[] picture = null;
+        RunPlayback(() =>
+        {
+            var file = Path.Combine(Path.GetTempPath(), $"AndyTV-{Guid.NewGuid():N}.png");
+            try
+            {
+                // VLC only writes PNG files, and can report success without one.
+                if (_mediaPlayer.TakeSnapshot(0, file, PictureWidth, 0) && File.Exists(file))
+                {
+                    // Much smaller than the PNG, so the checks don't compete with the stream for the connection.
+                    using var image = Image.FromFile(file);
+                    using var jpeg = new MemoryStream();
+                    image.Save(jpeg, ImageFormat.Jpeg);
+                    picture = jpeg.ToArray();
+                }
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        });
+        await _playback;
+        return picture;
+    }
+
     private static void OpenUrl(string url) =>
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
@@ -932,14 +1020,14 @@ internal sealed class PlayerForm : Form
         _recentService.AddOrPromote(played);
         UpdateCursor();
         RefreshRecent();
-        ShowChannelName(played);
+        ShowToast(played.DisplayName);
     }
 
-    // Brief toast when the wheel picks a channel and when one starts playing, replacing the one before.
-    private void ShowChannelName(Channel channel)
+    // Brief, and replaces the one before: the channel's name when the wheel picks one and when one starts playing.
+    private void ShowToast(string text)
     {
         _toast?.Close();
-        var toast = _toast = Toast.Show(this, channel.DisplayName);
+        var toast = _toast = Toast.Show(this, text);
         toast.FormClosed += (_, _) =>
         {
             if (_toast == toast)
@@ -965,7 +1053,8 @@ internal sealed class PlayerForm : Form
         {
             Logger.Info($"[VLC/{e.Module}] {e.Message}");
         }
-        else if (e.Level is LogLevel.Error)
+        // Every picture taken for the AI logs this one, while VLC looks for a converter that can read the video card's frames.
+        else if (e.Level is LogLevel.Error && !e.Message.Contains("Failed to create video converter", StringComparison.Ordinal))
         {
             Logger.Error($"[VLC/{e.Module}] {e.Message}");
         }
@@ -979,6 +1068,7 @@ internal sealed class PlayerForm : Form
             _healthTimer.Tick -= OnHealthTick;
             _healthTimer.Dispose();
             _sleepTimer.Dispose();
+            _commercialWatcher?.Stop();
             _mediaPlayer.Playing -= OnPlaying;
             _libVLC.Log -= OnLibVlcLog;
 

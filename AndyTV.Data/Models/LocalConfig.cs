@@ -9,6 +9,10 @@ public class LocalConfig
     public string VideoOutput { get; set; }
     public int? NetworkBufferMilliseconds { get; set; }
     public SleepAction SleepAction { get; set; }
+
+    // A Herrick.AI config (its ai.json) and what the AI is asked about commercials; null = the default for each.
+    public string AiConfig { get; set; }
+    public string CommercialPrompt { get; set; }
 }
 
 public enum SleepAction
