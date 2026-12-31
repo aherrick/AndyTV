@@ -89,8 +89,7 @@ when its plan is used up, the one of the same size on your other plan does.
 - A break that outlasts one ad is rarely over before 2 minutes, so from 30 seconds in until then it takes 10 seconds of the
   show to unmute. That keeps an ad that looks like a show, such as a movie trailer, from bringing the sound back. One can
   still slip through.
-- It checks every 3 seconds, every second when something may be changing, and every 6 seconds for 2 minutes after a break,
-  as the next one is rarely that soon.
+- It checks every 2 seconds during a show, every 3 seconds during a break, and every second when something may be changing.
 - **Mute** is your own and works apart from this. What you mute stays muted, after a break too, and nothing is sent to the
   AI until you unmute it.
 - When you unmute, it checks right away. If a commercial is on, it's muted again, usually within 3 seconds. To hear the
@@ -105,12 +104,12 @@ channel came on:
 ```
 [COMMERCIALS] Muted US: FOX NEWS HD at 5:02:11 PM
 [COMMERCIALS] Unmuted US: FOX NEWS HD at 5:04:35 PM, after 2 min 24 s
-[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 101 answered (49 show, 50 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
+[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 127 answered (76 show, 49 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
 ```
 
 **Usage**, in the **Commercial AI** menu, adds up the last 7 days for each model: how long it was on, how many checks it
 made, what those cost at API prices, and about how much of a week on Claude Max 20x that is. An hour of TV comes to about
-$0.18 (0.01%) with Claude Haiku and $3.30 (0.15%) with Claude Sonnet. On a plan you don't pay those dollars. Codex doesn't say
+$0.26 (0.01%) with Claude Haiku and $4.80 (0.2%) with Claude Sonnet. On a plan you don't pay those dollars. Codex doesn't say
 what a check costs, so ChatGPT's rows only have the time and the checks.
 
 **AI Settings**, at the end of the same menu, has a **Test** button and two boxes. **Test** says which AI

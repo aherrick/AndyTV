@@ -28,14 +28,16 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // The show has to be back this long before a commercial starts a new break. Sooner, it's still the same one.
     private static readonly TimeSpan ShowIsBack = TimeSpan.FromMinutes(1);
 
-    // The next break is rarely this soon after the last.
-    private static readonly TimeSpan JustBack = TimeSpan.FromMinutes(2);
+    // For this long after a commercial answer a break may be starting, even when the next answer says otherwise. Many start
+    // with a promo or a trailer that looks like the show now and then.
+    private static readonly TimeSpan MayBeStarting = TimeSpan.FromSeconds(6);
 
     private readonly DateTime _start = start;
     // How many answers like the last one came in a row, and when the first of those pictures was taken.
     private int _inARow;
     private DateTime _since;
     private DateTime _lastAt;
+    private DateTime? _commercialAt;
     // When you last unmuted it, and how many answers came since.
     private DateTime? _unmutedAt;
     private int _sinceUnmuted;
@@ -67,14 +69,13 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // The last answer that wasn't unsure.
     public CommercialAnswer Last { get; private set; }
 
-    // How often to check. An answer that disagrees with what's on has to be settled quickly, and so does what's on after you
-    // unmuted it. Otherwise nothing seems to be changing, least of all right after a break, and more checks would only use
-    // more of your plan.
+    // How often to check: every second while something may be changing. Otherwise a bit more often during the show, since a
+    // commercial you hear is worse than a second of the show you miss, and more checks would only use more of your plan.
     public TimeSpan Pace(DateTime now) =>
         TimeSpan.FromSeconds(
-            Muted != (Last == CommercialAnswer.Commercial) || (!Muted && now - _unmutedAt < JustUnmuted) ? 1
-            : !Muted && _showSince > (_unmutedAt ?? _start) && now - _showSince < JustBack ? 6
-            : 3);
+            Muted ? (Last == CommercialAnswer.Commercial ? 3 : 1)
+            : Last == CommercialAnswer.Commercial || now - _commercialAt < MayBeStarting || now - _unmutedAt < JustUnmuted ? 1
+            : 2);
 
     // Muted or unmuted here so recently that a click was meant to do the same.
     public bool JustChanged(DateTime now) => now - _changedAt < TimeSpan.FromSeconds(1);
@@ -115,6 +116,10 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
         _inARow++;
         _sinceUnmuted++;
         _lastAt = now;
+        if (commercial)
+        {
+            _commercialAt = now;
+        }
         if (commercial && !Muted && _inARow >= CommercialsNeeded(now))
         {
             StartBreak(now);

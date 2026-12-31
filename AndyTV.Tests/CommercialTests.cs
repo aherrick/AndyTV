@@ -93,21 +93,22 @@ public sealed class CommercialTests
     [TestMethod]
     public void ItChecksMoreOftenOnlyWhileSomethingMayBeChanging()
     {
-        Assert.AreEqual(3, Pace());
+        Assert.AreEqual(2, Pace());
         Answer(new string('s', 60));
-        Assert.AreEqual(3, Pace());
+        Assert.AreEqual(2, Pace());
         Answer("c");
         Assert.AreEqual(1, Pace(), "a commercial may be starting");
-        Answer("cc" + new string('c', 120));
+        Answer("sssss");
+        Assert.AreEqual(1, Pace(), "it still may");
+        Answer("s");
+        Assert.AreEqual(2, Pace(), "it was wrong");
+        Answer("ccc" + new string('c', 120));
         Assert.AreEqual(3, Pace(), "in the break");
         Answer("s");
         Assert.AreEqual(1, Pace(), "the show may be back");
-        Answer("sss");
-        Assert.AreEqual(6, Pace(), "the next break is a while off");
-        Answer(new string('s', 119));
-        Assert.AreEqual(6, Pace());
-        Answer("s");
-        Assert.AreEqual(3, Pace(), "or not any more");
+        Answer("ssssss");
+        Assert.IsFalse(_muted);
+        Assert.AreEqual(2, Pace(), "it is");
 
         double Pace() => _tracker.Pace(_now).TotalSeconds;
     }
@@ -198,9 +199,8 @@ public sealed class CommercialTests
         Assert.AreEqual(1, _tracker.Pace(_now).TotalSeconds);
         Answer(new string('s', 9));
         Assert.AreEqual(1, _tracker.Pace(_now).TotalSeconds);
-        // You could have unmuted it in the middle of a break, so the next one isn't a while off.
         Answer("s");
-        Assert.AreEqual(3, _tracker.Pace(_now).TotalSeconds);
+        Assert.AreEqual(2, _tracker.Pace(_now).TotalSeconds);
     }
 
     [TestMethod]
