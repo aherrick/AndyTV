@@ -108,9 +108,9 @@ The log (**Menu → Manage → Logs**) notes every mute and unmute, yours too, a
 channel came on:
 
 ```
-[COMMERCIALS] Muted US: FOX NEWS HD at 5:02:11 PM
-[COMMERCIALS] Unmuted US: FOX NEWS HD at 5:04:35 PM, after 2 min 24 s
-[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 127 answered (76 show, 49 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
+[COMMERCIALS] Muted US: ESPN HD at 5:02:11 PM
+[COMMERCIALS] Unmuted US: ESPN HD at 5:04:35 PM, after 2 min 24 s
+[COMMERCIALS] US: ESPN HD, 5:00:00 PM to 5:05:00 PM: 127 answered (76 show, 49 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
 ```
 
 **Usage**, in the **Commercial AI** menu, adds up the last 7 days for each model: how long it was on, how many checks it
