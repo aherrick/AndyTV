@@ -20,6 +20,9 @@ sealed class CommercialWatcher
     private readonly List<CommercialUse> _uses = [];
     private DateTime _countedAt = DateTime.UtcNow;
 
+    // When the next check is due. It waits first, so flipping past a channel costs nothing.
+    private long _checkAt = Environment.TickCount64 + 3000;
+
     private string _answeredBy;
     private int _failures;
     private bool _stopped;
@@ -51,7 +54,12 @@ sealed class CommercialWatcher
 
     public bool JustChanged => _tracker.JustChanged(DateTime.Now);
 
-    public void SetByYou(bool muted) => _tracker.SetByYou(muted, DateTime.Now);
+    public void SetByYou(bool muted)
+    {
+        _tracker.SetByYou(muted, DateTime.Now);
+        // Right away once you unmute it.
+        _checkAt = 0;
+    }
 
     // Called every second.
     public void Tick()
@@ -91,13 +99,17 @@ sealed class CommercialWatcher
 
     private async Task Run()
     {
-        // Waits first, so flipping past a channel costs nothing.
-        await Task.Delay(TimeSpan.FromSeconds(3));
         while (!_stopped)
         {
+            // Nothing is sent while you have it muted.
+            if (_tracker.MutedByYou || Environment.TickCount64 < _checkAt)
+            {
+                await Task.Delay(100);
+                continue;
+            }
             var started = Stopwatch.GetTimestamp();
             await Check();
-            await Task.Delay(Wait(Stopwatch.GetElapsedTime(started)));
+            _checkAt = Environment.TickCount64 + (long)Wait(Stopwatch.GetElapsedTime(started)).TotalMilliseconds;
         }
     }
 

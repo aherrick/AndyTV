@@ -152,8 +152,7 @@ internal sealed class PlayerForm : Form
 
         _mediaPlayer.Playing += OnPlaying;
 
-        // Does what it says, even when a commercial was muted while the menu was open.
-        _muteItem.Click += (_, _) => SetMute(_muteItem.Text == "Mute");
+        _muteItem.Click += (_, _) => SetMute(!_muted);
         _addFavoriteItem.Click += (_, _) => AddCurrentFavorite();
         _muteCommercialsItem.CheckedChanged += (_, _) => RestartCommercialWatcher();
 
@@ -175,10 +174,7 @@ internal sealed class PlayerForm : Form
         _menu.Opening += (_, _) =>
         {
             _menuOpen = true;
-            _muteItem.Text =
-                _muted ? "Unmute"
-                : MutedForCommercial ? "Unmute (Commercial)"
-                : "Mute";
+            _muteItem.Checked = _muted;
             UpdateCursor();
         };
         _menu.Closing += (_, _) =>
@@ -191,7 +187,14 @@ internal sealed class PlayerForm : Form
         Shown += OnFormShown;
     }
 
-    private void OnVideoDoubleClick(object sender, MouseEventArgs e) => ToggleFullscreen();
+    private void OnVideoDoubleClick(object sender, MouseEventArgs e)
+    {
+        // Two quick middle clicks only mute and unmute.
+        if (e.Button == MouseButtons.Left)
+        {
+            ToggleFullscreen();
+        }
+    }
 
     // Borderless is fullscreen, whole screen or half, and always goes back to a bordered window:
     // a half to the same half with its border, the whole screen to the window it came from.
@@ -933,13 +936,18 @@ internal sealed class PlayerForm : Form
         // Right after a commercial was muted or unmuted, the click was on its way to do the same.
         if (_commercialWatcher?.JustChanged != true)
         {
-            SetMute(!_muted && !MutedForCommercial);
+            SetMute(!_muted);
         }
     }
 
-    // Your own mute or unmute, which Mute Commercials leaves alone.
+    // Your own mute or unmute. Your mute takes over from the one for a commercial.
     private void SetMute(bool muted)
     {
+        if (muted && MutedForCommercial)
+        {
+            // Nothing else shows that the click did something.
+            ShowToast("Muted until you unmute it");
+        }
         _muted = muted;
         MutePlayer(muted);
         _commercialWatcher?.SetByYou(muted);

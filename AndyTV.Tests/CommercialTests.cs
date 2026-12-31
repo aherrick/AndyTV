@@ -124,12 +124,18 @@ public sealed class CommercialTests
     }
 
     [TestMethod]
-    public void WhatYouMuteStaysMuted()
+    public void WhatYouMuteStaysMutedAndNothingIsAsked()
     {
+        Answer("s");
+        Assert.IsFalse(_tracker.MutedByYou);
         Press(mute: true);
+        Assert.IsTrue(_tracker.MutedByYou);
+        // Not even answers that were still on their way change that.
         Answer("sccccssss");
         Assert.IsTrue(_muted);
         Assert.IsFalse(_tracker.Muted);
+        Press(mute: false);
+        Assert.IsFalse(_tracker.MutedByYou);
     }
 
     [TestMethod]
@@ -137,6 +143,7 @@ public sealed class CommercialTests
     {
         _muted = true;
         _tracker = new("Fox News", true, Start, muted => _muted = muted, _log.Add);
+        Assert.IsTrue(_tracker.MutedByYou);
         Answer("cccssss");
         Assert.IsTrue(_muted);
         Assert.IsEmpty(_log);
@@ -149,25 +156,61 @@ public sealed class CommercialTests
         Press(mute: true);
         Answer("cssss");
         Assert.IsTrue(_muted);
+        Assert.IsFalse(_tracker.Muted);
     }
 
     [TestMethod]
-    public void ACommercialYouUnmuteStaysOn()
+    public void WhenYouUnmuteItTheFirstAnswerDecides()
     {
-        Answer("ccc");
+        Answer("sccc" + new string('c', 40));
+        Press(mute: true);
         Press(mute: false);
-        // The show answers here are wrong, so the commercial answers after them are the same break.
-        Answer("ccccsssscccc");
+        Assert.IsFalse(_muted);
+        Answer("uc");
+        Assert.IsTrue(_muted);
+        // It's still the same break, so it takes 10 seconds of the show to leave it.
+        Answer(new string('s', 10));
+        Assert.IsTrue(_muted);
+        Answer("s");
         Assert.IsFalse(_muted);
     }
 
     [TestMethod]
-    public void TheNextBreakIsMutedAgainAfterYouUnmutedOne()
+    [DataRow("sc", false, DisplayName = "When that was the show, one more isn't enough")]
+    [DataRow("scc", true, DisplayName = "But two in a row are")]
+    [DataRow("sssssssscc", false, DisplayName = "10 seconds after your unmute it takes three again")]
+    [DataRow("ssssssssccc", true, DisplayName = "As before")]
+    public void ItStaysQuickForAWhile(string answers, bool muted)
+    {
+        Answer("scc");
+        Press(mute: true);
+        Press(mute: false);
+        Answer(answers);
+        Assert.AreEqual(muted, _muted);
+    }
+
+    [TestMethod]
+    public void AfterYouUnmuteItChecksWithoutWaiting()
+    {
+        Answer("s");
+        Press(mute: true);
+        Press(mute: false);
+        Assert.AreEqual(1, _tracker.Pace(_now).TotalSeconds);
+        Answer(new string('s', 9));
+        Assert.AreEqual(1, _tracker.Pace(_now).TotalSeconds);
+        // You could have unmuted it in the middle of a break, so the next one isn't a while off.
+        Answer("s");
+        Assert.AreEqual(3, _tracker.Pace(_now).TotalSeconds);
+    }
+
+    [TestMethod]
+    public void TheAiIsNotToldWhatWasOnBeforeYourMute()
     {
         Answer("ccc");
+        Press(mute: true);
+        _now = _now.AddMinutes(10);
         Press(mute: false);
-        Answer("cccssss" + new string('s', 60) + "ccc");
-        Assert.IsTrue(_muted);
+        Assert.AreEqual("Channel: Fox News", CommercialPrompt.About("Fox News", _tracker.Last));
     }
 
     [TestMethod]
@@ -202,16 +245,16 @@ public sealed class CommercialTests
     {
         Answer("cccssss");
         Answer("ccc");
-        Press(mute: false);
         Press(mute: true);
         _tracker.Tick(_now.AddSeconds(20));
+        Press(mute: false);
         Assert.AreEqual(
             """
             Muted Fox News at 5:00:03 PM
             Unmuted Fox News at 5:00:07 PM, after 4 s
             Muted Fox News at 5:00:10 PM
-            You unmuted Fox News at 5:00:10 PM, after 0 s
-            You muted Fox News at 5:00:10 PM
+            You muted Fox News at 5:00:10 PM, after 0 s
+            You unmuted Fox News at 5:00:10 PM
             """.ReplaceLineEndings("\n"),
             string.Join('\n', _log));
     }
@@ -228,11 +271,12 @@ public sealed class CommercialTests
                 + "Muted once, for 1 min 5 s.",
             _tracker.TakeLine(_now));
 
+        Press(mute: true);
         Press(mute: false);
         Answer("ss");
         Assert.AreEqual(
             "Fox News, 5:00:00 PM to 5:01:12 PM: 7 answered (3 show, 3 commercial, 1 unsure), 2 failed, 1.0 s an answer. "
-                + "Muted once, for 1 min 5 s, and you undid 1.",
+                + "Muted once, for 1 min 5 s.",
             _tracker.TakeLine(_now));
     }
 
@@ -245,6 +289,15 @@ public sealed class CommercialTests
             "Fox News, 5:00:00 PM to 5:05:00 PM: 0 answered (0 show, 0 commercial, 0 unsure), 0 failed. Nothing muted.",
             _tracker.TakeLine(Start.AddMinutes(5)));
         Assert.IsFalse(_tracker.IsLineDue(Start.AddMinutes(9.9)));
+    }
+
+    [TestMethod]
+    public void NoLineComesWhileYouHaveItMuted()
+    {
+        Press(mute: true);
+        Assert.IsFalse(_tracker.IsLineDue(Start.AddMinutes(5)));
+        Press(mute: false);
+        Assert.IsTrue(_tracker.IsLineDue(Start.AddMinutes(5)));
     }
 
     [TestMethod]

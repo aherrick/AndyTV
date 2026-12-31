@@ -3,11 +3,15 @@ using System.Globalization;
 namespace AndyTV;
 
 // Follows one channel through the AI's answers: decides when to mute it for a commercial and when to unmute it, and keeps
-// the totals for the log. Your own mute always wins: it's never undone here, and what you unmute stays on.
+// the totals for the log. Your own mute is apart from that. Until you unmute it, nothing is decided here.
 sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, Action<bool> mute, Action<string> log)
 {
     // Answers in a row that mute. One or two can be wrong, such as when a channel puts ads around the game.
     private const int CommercialsToMute = 3;
+
+    // For this long after you unmute it, the first answer is enough, or else two in a row, and nothing is waited for in
+    // between. Otherwise an ad that's still on would play for too long.
+    private static readonly TimeSpan JustUnmuted = TimeSpan.FromSeconds(10);
 
     // How long the answers have to agree that the show is on before the sound comes back, since some ads look like a show.
     // It's a time and not a number, so an AI that takes longer to answer doesn't keep the show silent for longer.
@@ -21,8 +25,7 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // Unmuted after this long without an answer, such as when the internet drops.
     private static readonly TimeSpan LongestSilence = TimeSpan.FromSeconds(20);
 
-    // The show has to be back this long before a commercial starts a new break. Sooner, it's still the same one, and stays
-    // on if you unmuted it.
+    // The show has to be back this long before a commercial starts a new break. Sooner, it's still the same one.
     private static readonly TimeSpan ShowIsBack = TimeSpan.FromMinutes(1);
 
     // The next break is rarely this soon after the last.
@@ -33,15 +36,14 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     private int _inARow;
     private DateTime _since;
     private DateTime _lastAt;
-    private bool _inBreak;
+    // When you last unmuted it, and how many answers came since.
+    private DateTime? _unmutedAt;
+    private int _sinceUnmuted;
     // Left alone when the break was already on as the channel started, since it could end any moment.
     private DateTime _breakSince;
     // A minute back at first, so a break soon after the channel started is new too.
     private DateTime _showSince = start - ShowIsBack;
     private DateTime _changedAt;
-
-    // What you last did with the sound yourself, if anything.
-    private bool? _youMuted = mutedByYou ? true : null;
 
     // The totals.
     private int _show;
@@ -51,7 +53,6 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     private TimeSpan _took;
     private int _mutes;
     private TimeSpan _mutedFor;
-    private int _undone;
 
     private DateTime _lineAt = start;
     private int _checksInLine;
@@ -60,15 +61,19 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // Muted here for a commercial, not by you.
     public bool Muted { get; private set; }
 
+    // Never at the same time as the one above.
+    public bool MutedByYou { get; private set; } = mutedByYou;
+
     // The last answer that wasn't unsure.
     public CommercialAnswer Last { get; private set; }
 
-    // How often to check. An answer that disagrees with what's on has to be settled quickly. Otherwise nothing seems to be
-    // changing, least of all right after a break, and more checks would only use more of your plan.
+    // How often to check. An answer that disagrees with what's on has to be settled quickly, and so does what's on after you
+    // unmuted it. Otherwise nothing seems to be changing, least of all right after a break, and more checks would only use
+    // more of your plan.
     public TimeSpan Pace(DateTime now) =>
         TimeSpan.FromSeconds(
-            _inBreak != (Last == CommercialAnswer.Commercial) ? 1
-            : !_inBreak && _showSince > _start && now - _showSince < JustBack ? 6
+            Muted != (Last == CommercialAnswer.Commercial) || (!Muted && now - _unmutedAt < JustUnmuted) ? 1
+            : !Muted && _showSince > (_unmutedAt ?? _start) && now - _showSince < JustBack ? 6
             : 3);
 
     // Muted or unmuted here so recently that a click was meant to do the same.
@@ -94,6 +99,12 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
             _show++;
         }
 
+        // It was still on its way when you muted it.
+        if (MutedByYou)
+        {
+            return;
+        }
+
         var taken = now - took;
         if (answer != Last)
         {
@@ -102,12 +113,13 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
             _since = taken;
         }
         _inARow++;
+        _sinceUnmuted++;
         _lastAt = now;
-        if (commercial && !_inBreak && _inARow >= CommercialsToMute)
+        if (commercial && !Muted && _inARow >= CommercialsNeeded(now))
         {
             StartBreak(now);
         }
-        else if (!commercial && _inBreak && taken - _since >= ShowNeeded(_since - _breakSince))
+        else if (!commercial && Muted && taken - _since >= ShowNeeded(_since - _breakSince))
         {
             EndBreak("", now);
         }
@@ -125,30 +137,27 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // Called every second.
     public void Tick(DateTime now)
     {
-        if (_inBreak && now - _lastAt >= LongestSilence)
+        if (Muted && now - _lastAt >= LongestSilence)
         {
             Last = CommercialAnswer.Unsure;
             EndBreak($", as the AI had no answer for {LongestSilence.TotalSeconds} s", now);
         }
     }
 
-    // You pressed Mute or Unmute, or the sleep timer muted it. The sound is yours from here on.
+    // You muted or unmuted it, or the sleep timer muted it.
     public void SetByYou(bool muted, DateTime now)
     {
-        var lasted = "";
-        if (Muted)
-        {
-            lasted = StopMuting(now);
-            if (!muted)
-            {
-                _undone++;
-            }
-        }
-        _youMuted = muted;
+        var lasted = Muted ? StopMuting(now) : "";
+        MutedByYou = muted;
+        // Too old to go by once you unmute it.
+        Last = CommercialAnswer.Unsure;
+        _unmutedAt = _showSince = now;
+        _sinceUnmuted = 0;
         log($"You {(muted ? "muted" : "unmuted")} {channel} at {Time(now)}{lasted}");
     }
 
-    public bool IsLineDue(DateTime now) => now - _lineAt >= TimeSpan.FromMinutes(5);
+    // Not while you have it muted, since nothing is asked then.
+    public bool IsLineDue(DateTime now) => !MutedByYou && now - _lineAt >= TimeSpan.FromMinutes(5);
 
     // The totals since the channel came on, or null when it's early and there's nothing to add to the last line.
     public string TakeLine(DateTime now)
@@ -178,30 +187,22 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
         {
             line += $", for {Length(Muted ? _mutedFor + (now - _changedAt) : _mutedFor)}";
         }
-        if (_undone > 0)
-        {
-            line += $", and you undid {_undone}";
-        }
         return line + ".";
     }
+
+    private int CommercialsNeeded(DateTime now) =>
+        now - _unmutedAt < JustUnmuted ? Math.Min(_sinceUnmuted, 2) : CommercialsToMute;
 
     private static TimeSpan ShowNeeded(TimeSpan intoBreak) =>
         intoBreak >= OneAd && intoBreak < ShortBreak ? ShowToUnmuteInBetween : ShowToUnmute;
 
     private void StartBreak(DateTime now)
     {
-        _inBreak = true;
         // Without any show before it, it was already on when the channel started.
-        var isNew = _show > 0 && now - _showSince >= ShowIsBack;
-        if (isNew)
+        if (_show > 0 && now - _showSince >= ShowIsBack)
         {
             _breakSince = now;
         }
-        if (_youMuted == true || (_youMuted == false && !isNew))
-        {
-            return;
-        }
-        _youMuted = null;
         Muted = true;
         _changedAt = now;
         _mutes++;
@@ -211,14 +212,10 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
 
     private void EndBreak(string reason, DateTime now)
     {
-        _inBreak = false;
         _showSince = now;
-        if (Muted)
-        {
-            log($"Unmuted {channel} at {Time(now)}{StopMuting(now)}{reason}");
-            _changedAt = now;
-            mute(false);
-        }
+        log($"Unmuted {channel} at {Time(now)}{StopMuting(now)}{reason}");
+        _changedAt = now;
+        mute(false);
     }
 
     private string StopMuting(DateTime now)

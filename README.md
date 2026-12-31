@@ -91,7 +91,10 @@ when its plan is used up, the one of the same size on your other plan does.
   still slip through.
 - It checks every 3 seconds, every second when something may be changing, and every 6 seconds for 2 minutes after a break,
   as the next one is rarely that soon.
-- Your own mute wins. What you mute stays muted, and when you unmute a commercial, the rest of that break plays.
+- **Mute** is your own and works apart from this. What you mute stays muted, after a break too, and nothing is sent to the
+  AI until you unmute it.
+- When you unmute, it checks right away. If a commercial is on, it's muted again, usually within 3 seconds. To hear the
+  ads, turn Mute Commercials off.
 - If the AI stops answering, the sound comes back after 20 seconds.
 - Each window has its own, and it's off each time AndyTV starts, so it only uses your plan when you turn it on.
 - Pictures go only to the AI you choose, and AndyTV deletes its copy after each answer.
