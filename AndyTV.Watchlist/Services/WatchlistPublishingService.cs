@@ -107,6 +107,12 @@ public sealed class WatchlistPublishingService(
     // that fail.
     private async Task<SiteEdition> Illustrate(SiteEdition edition, WatchlistKind kind, WatchlistRun run, CancellationToken cancellationToken)
     {
+        if (!settings.CanDrawArt)
+        {
+            logger.LogInformation("No illustrations. Add the three WATCHLIST_ART_ settings to draw them.");
+            return edition;
+        }
+
         try
         {
             // Drawing stops itself after 12 minutes. The wait is for a Copilot process that no longer answers at all.

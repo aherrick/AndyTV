@@ -5,6 +5,9 @@ namespace AndyTV.Watchlist.Configuration;
 public sealed record AppSettings(
     string CopilotGitHubToken,
     string WatchlistPrompt,
+    string WatchlistArtPrompt,
+    string WatchlistArtStyle,
+    string WatchlistArtReview,
     string CloudflareAccountId,
     string CloudflareApiToken,
     string BlobConnectionString,
@@ -19,6 +22,11 @@ public sealed record AppSettings(
 )
 {
     public bool CanDeploySite => !string.IsNullOrWhiteSpace(GitHubDeployToken);
+
+    public bool CanDrawArt =>
+        !string.IsNullOrWhiteSpace(WatchlistArtPrompt)
+        && !string.IsNullOrWhiteSpace(WatchlistArtStyle)
+        && !string.IsNullOrWhiteSpace(WatchlistArtReview);
 
     public bool CanPostToX =>
         !string.IsNullOrWhiteSpace(XConsumerKey)
@@ -52,10 +60,16 @@ public sealed record AppSettings(
             .AddEnvironmentVariables()
             .Build();
 
+        // A prompt with line breaks has them written as \n, so the setting stays on one line.
+        string Prompt(string name) => config[name]?.Replace(@"\n", "\n");
+
         return new AppSettings(
             // Fine-grained PAT with "Copilot Requests"; falls back to the logged-in Copilot CLI user locally.
             config["COPILOT_GITHUB_TOKEN"],
             config["WATCHLIST_PROMPT"],
+            Prompt("WATCHLIST_ART_PROMPT"),
+            Prompt("WATCHLIST_ART_STYLE"),
+            Prompt("WATCHLIST_ART_REVIEW"),
             config["CLOUDFLARE_ACCOUNT_ID"],
             config["CLOUDFLARE_API_TOKEN"],
             config["BLOB_CONNECTION_STRING"] ?? config["AzureWebJobsStorage"],

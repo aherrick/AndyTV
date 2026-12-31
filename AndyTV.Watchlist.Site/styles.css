@@ -1953,6 +1953,12 @@ svg.star {
     right: 11px;
   }
 
+  /* A dark spot behind it, so it shows up over any picture and disappears into the navy */
+  .art + .card-share {
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--navy) 70%, transparent);
+  }
+
   /* The No. 1 game's headline across the top, then its words on the left and its picture on the right */
   .lead:has(.art) .body {
     min-height: 290px;

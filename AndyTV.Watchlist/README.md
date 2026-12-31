@@ -18,10 +18,11 @@ TheSportsDB's free key refuses everything for two minutes after about 10 quick r
 them one at a time and waits out each refusal, which adds about four minutes to the nightly Upcoming fetch.
 
 Settings: `WATCHLIST_PROMPT` (required; one-line prompt with
-`{dates}`, `{firstDay}`, `{count}` placeholders), `COPILOT_GITHUB_TOKEN` (fine-grained PAT with
-"Copilot Requests"; optional locally when signed in to Copilot), `GITHUB_DEPLOY_TOKEN` (fine-grained PAT
-for `aherrick/AndyTV` with only "Actions: Read and write"; optional, skips the site deploy), plus the existing blob,
-Cloudflare, Instagram and X settings.
+`{dates}`, `{firstDay}`, `{count}` placeholders), `WATCHLIST_ART_PROMPT`, `WATCHLIST_ART_STYLE` and
+`WATCHLIST_ART_REVIEW` (the prompts for the [illustrations](#illustrations); optional, without them there are no pictures),
+`COPILOT_GITHUB_TOKEN` (fine-grained PAT with "Copilot Requests"; optional locally when signed in to Copilot),
+`GITHUB_DEPLOY_TOKEN` (fine-grained PAT for `aherrick/AndyTV` with only "Actions: Read and write"; optional, skips the
+site deploy), plus the existing blob, Cloudflare, Instagram and X settings.
 
 Each kind saves its site edition (ranked games, picks, plan and full schedule) privately, one blob per date:
 `andytv-watchlist-private/site/daily/2026-11-10.json` or `site/weekend/2026-11-13.json` (keyed to the Friday
@@ -62,15 +63,18 @@ on its own.
 ## Illustrations
 
 `WatchlistArtService` draws two pictures for each edition with Copilot's image tool: the No. 1 matchup, behind that game on
-Top, and the viewing decision, beside the Game Plan. One session, the art director, fills in the scenes in
-`assets/art/top.txt` and `plan.txt` by the rules in `brief.txt`. Code then runs the image tool in a second session with that
-exact prompt and the matching reference picture (`top.webp`, `plan.webp`), so every day keeps the same style. The director looks
-over each drawing and rejects one with lettering, a logo, a person or the wrong place, which gets a second try. The two
-pictures cost about 11 cents an edition.
+Top, and that game with the other one to catch, beside the Game Plan. One session, the art director, gets
+`WATCHLIST_ART_PROMPT` and the day's games, and describes both pictures. Code then runs the image tool in a second session
+with each description, `WATCHLIST_ART_STYLE` and the style pictures in `assets/art`, so every day keeps the same style. The
+director looks over each drawing with `WATCHLIST_ART_REVIEW`, and one it turns down gets a second try with a simpler idea.
+The two pictures cost about 15 cents an edition.
 
-Both prompts leave the left quarter of the picture to the night sky, because the page and the X cards fade it in next to the
-words from that side. `top.webp` is laid out differently on purpose: with a reference that already had the prompt's layout,
-the drawings copied its landmarks too.
+The prompts are app settings because the repo is public. Each is one line, with `\n` where the text has a line break. In the
+review, `{picture}` becomes `TOP` or `PLAN`, and a line that starts with `{lastTry}` is only for the second try.
+
+The style pictures show no team, and each has its own layout, because the drawings copy whatever they have in common. The
+prompt leaves the left fifth of Top and the left two fifths of the Plan to the night sky, because the page and the X cards
+fade them in next to the words from that side.
 
 The PNGs go to the public `andytv-watchlist` container as Copilot made them, with the content credentials that mark them as
 AI-generated: `20261230/daily/art-top.png` and `art-plan.png`. The page shows WebP copies a tenth of the size, made with
