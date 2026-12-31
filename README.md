@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 
-**AndyTV** is a lightweight, open-source IPTV player for Windows.
+**AndyTV** is a lightweight, open-source IPTV player for Windows, with an app for iPhone and iPad.
 
 ## ✨ Features
 - 📡 Plays IPTV streams from an M3U playlist  
@@ -30,6 +30,12 @@
 
 ## 📥 Download
 
+### iPhone and iPad
+
+<a href="https://apps.apple.com/us/app/andytv-iptv-player/id1638615402"><img src="app-store.svg" alt="Download on the App Store" height="60"/></a>
+
+### Windows
+
 Download the latest installer from the [Releases page](https://github.com/aherrick/AndyTV/releases/latest)  
 or directly via:
 
@@ -40,7 +46,7 @@ or directly via:
   [Download AndyTV Portable.zip](https://github.com/aherrick/AndyTV/releases/latest/download/com.ajh.AndyTV-win-Portable.zip)
 
 ## 🖥️ Requirements
-- 🪟 Windows 10 or later  
+- 🪟 Windows 10 or later, or 📱 iOS 15 or later  
 - 📋 An M3U playlist — either a remote URL or a local file
 
 ## 📺 Playlist configuration
@@ -147,15 +153,15 @@ AndyTV is built with a modern .NET toolchain and a few carefully chosen librarie
 - 🗂️ **System.Text.Json** — lightweight and fast JSON handling  
 - 🛠️ **GitHub Actions** — CI/CD for build, test, and publish workflows  
 
-## 📱 AndyTV.Maui (Mobile Companion)
-`AndyTV.Maui` is a .NET MAUI companion app (in development) for iOS that brings AndyTV-style playlist browsing to mobile.
+## 📱 AndyTV.Maui (iPhone and iPad)
+`AndyTV.Maui` is the .NET MAUI app that's [on the App Store](https://apps.apple.com/us/app/andytv-iptv-player/id1638615402).
 
-Planned highlights:
-- Browse and filter your IPTV playlists on phone/tablet.
-- Quickly launch or hand off channels to your preferred mobile player.
-- Share channels/devices with the desktop AndyTV app.
+- Search all your playlists at once, or browse them one at a time
+- Star your favorites, and find the last five channels you played at the top of the list
+- Keep listening when you switch apps, or send the sound to an AirPlay speaker
+- On a slow connection, let your Windows PC shrink the stream first: see [Local Streaming Server](#-local-streaming-server-local)
 
-This project is experimental and under active development; APIs and features may change.
+There are pictures at [andrewherrick.com/andytv](https://andrewherrick.com/andytv/), and help on its [support page](https://andrewherrick.com/andytv/support/).
 
 ## 🏆 AndyTV.Watchlist (Daily Sports Guide)
 `AndyTV.Watchlist` is an Azure Functions app that builds a daily sports watch guide and publishes it to [andytv.today](https://andytv.today), Instagram, and X. It pulls schedules from ESPN (baseball, football, hockey, basketball, soccer, UFC, racing, golf, and tennis), then uses AI research to rank the best matchups and build a viewing plan.
