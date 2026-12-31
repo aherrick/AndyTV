@@ -37,6 +37,9 @@ public sealed class CommercialTests
         _tracker.SetByYou(mute, _now);
     }
 
+    // What the AI is told with the next picture.
+    private string About() => CommercialPrompt.About("Fox News", _tracker.Last, _tracker.Muted);
+
     [TestMethod]
     [DataRow("cc", false, DisplayName = "Two commercial answers aren't enough")]
     [DataRow("ccc", true, DisplayName = "Three in a row mute")]
@@ -121,7 +124,18 @@ public sealed class CommercialTests
     public void TheAiIsToldWhatTheLastPictureWas(string answers, string about)
     {
         Answer(answers);
-        Assert.AreEqual(about, CommercialPrompt.About("Fox News", _tracker.Last));
+        Assert.AreEqual(about, About());
+    }
+
+    [TestMethod]
+    [DataRow("sccs", false, DisplayName = "Not during the show, as it could mute a game with a banner under it")]
+    [DataRow("sccc", false, DisplayName = "Not while the commercials go on")]
+    [DataRow("scccs", true, DisplayName = "When the show may be back")]
+    [DataRow("scccssss", false, DisplayName = "Not once it is")]
+    public void TheAiIsRemindedOfTheTickerBeforeTheSoundComesBack(string answers, bool reminded)
+    {
+        Answer(answers);
+        Assert.AreEqual(reminded, About().Contains("ticker"));
     }
 
     [TestMethod]
@@ -210,7 +224,7 @@ public sealed class CommercialTests
         Press(mute: true);
         _now = _now.AddMinutes(10);
         Press(mute: false);
-        Assert.AreEqual("Channel: Fox News", CommercialPrompt.About("Fox News", _tracker.Last));
+        Assert.AreEqual("Channel: Fox News", About());
     }
 
     [TestMethod]

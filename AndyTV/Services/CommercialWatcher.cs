@@ -133,7 +133,7 @@ sealed class CommercialWatcher
             {
                 return;
             }
-            var (answer, result, took) = await _ai.AskAsync(picture, _channel, _tracker.Last);
+            var (answer, result, took) = await _ai.AskAsync(picture, _channel, _tracker.Last, _tracker.Muted);
             _failures = 0;
             Count(result);
             if (_stopped)

@@ -84,7 +84,8 @@ sealed class CommercialAi
     public async Task<(CommercialAnswer Answer, Result Result, TimeSpan Took)> AskAsync(
         byte[] picture,
         string channel,
-        CommercialAnswer last = CommercialAnswer.Unsure)
+        CommercialAnswer last = CommercialAnswer.Unsure,
+        bool muted = false)
     {
         var file = Path.Combine(Path.GetTempPath(), $"AndyTV-{Guid.NewGuid():N}.jpg");
         // Closing AndyTV during a check ends it before its own cleanup.
@@ -92,7 +93,7 @@ sealed class CommercialAi
         try
         {
             await File.WriteAllBytesAsync(file, picture);
-            var prompt = new Prompt($"{_prompt}\n\n{CommercialPrompt.About(channel, last)}", Part.Image(file))
+            var prompt = new Prompt($"{_prompt}\n\n{CommercialPrompt.About(channel, last, muted)}", Part.Image(file))
             {
                 Instructions = CommercialPrompt.AnswerFormat,
             };

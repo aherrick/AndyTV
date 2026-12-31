@@ -23,14 +23,21 @@ static partial class CommercialPrompt
     // Kept apart from the editable part, so an edit can't break how answers are read.
     public const string AnswerFormat = "Answer with one word: show, commercial or unsure.";
 
+    // A sports channel's ticker keeps saying what's coming up during a break, such as under its own promos, and that looks
+    // like the show. So the AI is reminded of it before the sound comes back. During the show it isn't, since it would now
+    // and then take a game with a banner under it for a commercial.
+    private const string Ticker =
+        " A commercial can also have a ticker along the bottom that says what's coming up,"
+        + " but a banner in a corner is only on during the show.";
+
     // Added to the question: the channel, and what the last picture was. That helps with an ad that looks like a show, since
     // a break usually goes on.
-    public static string About(string channel, CommercialAnswer last) =>
+    public static string About(string channel, CommercialAnswer last, bool muted) =>
         $"Channel: {channel}"
         + last switch
         {
             CommercialAnswer.Commercial => ". The picture before this one was a commercial.",
-            CommercialAnswer.Show => ". The picture before this one was the program.",
+            CommercialAnswer.Show => $". The picture before this one was the program.{(muted ? Ticker : "")}",
             _ => "",
         };
 
