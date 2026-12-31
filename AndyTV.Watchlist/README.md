@@ -63,7 +63,7 @@ on its own.
 ## Illustrations
 
 `WatchlistArtService` draws two pictures for each edition with Copilot's image tool: the No. 1 matchup, behind that game on
-Top, and that game with the other one to catch, beside the Game Plan. One session, the art director, gets
+Top, and that game with the other one to catch, beside the Game Plan. One session, the art director (`gpt-6.2-sol`), gets
 `WATCHLIST_ART_PROMPT` and the day's games, and describes both pictures. Code then runs the image tool in a second session
 with each description, `WATCHLIST_ART_STYLE` and the style pictures in `assets/art`, so every day keeps the same style. The
 director looks over each drawing with `WATCHLIST_ART_REVIEW`, and one it turns down gets a second try with a simpler idea.
