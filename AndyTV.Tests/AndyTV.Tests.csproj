@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="..\AndyTV\Services\CommercialPrompt.cs" LinkBase="Linked" />
     <Compile Include="..\AndyTV\Services\CommercialTracker.cs" LinkBase="Linked" />
+    <Compile Include="..\AndyTV\Services\CommercialUsage.cs" LinkBase="Linked" />
   </ItemGroup>
 
   <ItemGroup>

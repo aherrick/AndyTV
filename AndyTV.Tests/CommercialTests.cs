@@ -66,6 +66,64 @@ public sealed class CommercialTests
     }
 
     [TestMethod]
+    [DataRow(29, 3, false, DisplayName = "It can be a single ad, so 3 seconds of the show unmute it")]
+    [DataRow(30, 9, true, DisplayName = "When there are more, it takes 10")]
+    [DataRow(30, 10, false, DisplayName = "And no more than that")]
+    [DataRow(119, 9, true, DisplayName = "That lasts until 2 minutes in")]
+    [DataRow(120, 3, false, DisplayName = "When a break can be over, and it takes 3 again")]
+    public void ABreakOfSeveralAdsIsHarderToLeaveAtFirst(int secondsIn, int secondsOfShow, bool muted)
+    {
+        Answer("sccc" + new string('c', secondsIn));
+        Answer(new string('s', secondsOfShow + 1));
+        Assert.AreEqual(muted, _muted);
+    }
+
+    [TestMethod]
+    public void ACommercialRightAfterTheShowCameBackIsTheSameBreak()
+    {
+        Answer("sccc" + new string('c', 120) + "ssss");
+        Assert.IsFalse(_muted);
+        Answer(new string('s', 30) + "ccc" + new string('c', 30));
+        Assert.IsTrue(_muted);
+        // So it isn't new again, and the show unmutes it as quickly as before.
+        Answer("ssss");
+        Assert.IsFalse(_muted);
+    }
+
+    [TestMethod]
+    public void ItChecksMoreOftenOnlyWhileSomethingMayBeChanging()
+    {
+        Assert.AreEqual(3, Pace());
+        Answer(new string('s', 60));
+        Assert.AreEqual(3, Pace());
+        Answer("c");
+        Assert.AreEqual(1, Pace(), "a commercial may be starting");
+        Answer("cc" + new string('c', 120));
+        Assert.AreEqual(3, Pace(), "in the break");
+        Answer("s");
+        Assert.AreEqual(1, Pace(), "the show may be back");
+        Answer("sss");
+        Assert.AreEqual(6, Pace(), "the next break is a while off");
+        Answer(new string('s', 119));
+        Assert.AreEqual(6, Pace());
+        Answer("s");
+        Assert.AreEqual(3, Pace(), "or not any more");
+
+        double Pace() => _tracker.Pace(_now).TotalSeconds;
+    }
+
+    [TestMethod]
+    [DataRow("", "Channel: Fox News", DisplayName = "Nothing about the first one")]
+    [DataRow("sc", "Channel: Fox News. The picture before this one was a commercial.", DisplayName = "A commercial")]
+    [DataRow("cs", "Channel: Fox News. The picture before this one was the program.", DisplayName = "The program")]
+    [DataRow("cu", "Channel: Fox News. The picture before this one was a commercial.", DisplayName = "Unsure answers don't count")]
+    public void TheAiIsToldWhatTheLastPictureWas(string answers, string about)
+    {
+        Answer(answers);
+        Assert.AreEqual(about, CommercialPrompt.About("Fox News", _tracker.Last));
+    }
+
+    [TestMethod]
     public void WhatYouMuteStaysMuted()
     {
         Press(mute: true);

@@ -453,7 +453,7 @@ internal sealed class PlayerForm : Form
         RebuildFavorites();
     }
 
-    // Which AI looks for commercials, and its settings.
+    // Which AI looks for commercials, what it used, and its settings.
     private ToolStripMenuItem BuildCommercialAiMenu()
     {
         var menu = new ToolStripMenuItem("Commercial AI");
@@ -469,6 +469,7 @@ internal sealed class PlayerForm : Form
         }
         var own = menu.DropDownItems.Add("Your Own Config", null, (_, _) => PickCommercialAi(null));
         menu.DropDownItems.Add(new ToolStripSeparator());
+        menu.DropDownItems.Add("Usage", null, (_, _) => ShowCommercialUsage());
         menu.DropDownItems.Add("AI Settings\u2026", null, (_, _) => ShowAiSettings());
 
         // AI Settings can change it too.
@@ -874,6 +875,13 @@ internal sealed class PlayerForm : Form
             _configService.Save(_config);
             RestartCommercialWatcher();
         }
+    }
+
+    private void ShowCommercialUsage()
+    {
+        _commercialWatcher?.SaveUsage();
+        using var form = new CommercialUsageForm(CommercialUsage.LastWeek());
+        form.ShowDialog(this);
     }
 
     // Follows the menu, and picks up new AI settings.

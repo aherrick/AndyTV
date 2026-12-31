@@ -10,13 +10,14 @@ namespace AndyTV;
 sealed class CommercialAi
 {
     // The ones to pick in the menu, the default first: a small and a bigger model on a Claude plan, signed in to Claude
-    // Code, and the same on a ChatGPT plan, signed in to Codex.
-    public static readonly (string Name, string Provider, string Model)[] Models =
+    // Code, and the same on a ChatGPT plan, signed in to Codex. Each has the effort that did best on recorded channels. More
+    // isn't always better: Sonnet misses more commercials with it.
+    public static readonly (string Name, string Provider, string Model, string Effort)[] Models =
     [
-        ("Claude Haiku", "claude", "claude-haiku-5-5"),
-        ("Claude Sonnet", "claude", "claude-sonnet-5-6"),
-        ("ChatGPT Luna", "openai", "gpt-6-luna"),
-        ("ChatGPT Terra", "openai", "gpt-6.1-terra"),
+        ("Claude Haiku", "claude", "claude-haiku-5-5", "high"),
+        ("Claude Sonnet", "claude", "claude-sonnet-5-6", "low"),
+        ("ChatGPT Luna", "openai", "gpt-6-luna", "low"),
+        ("ChatGPT Terra", "openai", "gpt-6.1-terra", "low"),
     ];
 
     private static readonly JsonDocumentOptions ConfigOptions =
@@ -27,8 +28,13 @@ sealed class CommercialAi
     private HerrickAI _ai;
     private bool _introduced;
 
-    // Claude Code otherwise takes about twice as long to answer, as it looks for updates and sends telemetry each time.
-    static CommercialAi() => Environment.SetEnvironmentVariable("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+    static CommercialAi()
+    {
+        // Claude Code otherwise takes about twice as long to answer, as it looks for updates and sends telemetry each time.
+        Environment.SetEnvironmentVariable("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1");
+        // And it costs twice as much, as it keeps each picture for a next question that never comes.
+        Environment.SetEnvironmentVariable("DISABLE_PROMPT_CACHING", "1");
+    }
 
     // Null is the default for each. Throws JsonException or ArgumentException, with the reason, for a config that won't work.
     public CommercialAi(string config, string prompt)
@@ -60,7 +66,7 @@ sealed class CommercialAi
 
         static string Line(int index) =>
             $$"""
-            "{{Models[index].Provider}}": { "model": "{{Models[index].Model}}", "effort": "low", "cli": {} }
+            "{{Models[index].Provider}}": { "model": "{{Models[index].Model}}", "effort": "{{Models[index].Effort}}", "cli": {} }
             """;
     }
 
@@ -75,7 +81,10 @@ sealed class CommercialAi
     }
 
     // Throws UnavailableException, with the reasons, when nothing in the config answers.
-    public async Task<(CommercialAnswer Answer, Result Result, TimeSpan Took)> AskAsync(byte[] picture, string channel)
+    public async Task<(CommercialAnswer Answer, Result Result, TimeSpan Took)> AskAsync(
+        byte[] picture,
+        string channel,
+        CommercialAnswer last = CommercialAnswer.Unsure)
     {
         var file = Path.Combine(Path.GetTempPath(), $"AndyTV-{Guid.NewGuid():N}.jpg");
         // Closing AndyTV during a check ends it before its own cleanup.
@@ -83,7 +92,7 @@ sealed class CommercialAi
         try
         {
             await File.WriteAllBytesAsync(file, picture);
-            var prompt = new Prompt($"{_prompt}\n\nChannel: {channel}", Part.Image(file))
+            var prompt = new Prompt($"{_prompt}\n\n{CommercialPrompt.About(channel, last)}", Part.Image(file))
             {
                 Instructions = CommercialPrompt.AnswerFormat,
             };
@@ -145,6 +154,13 @@ sealed class CommercialAi
             ? $"{first} can't answer, so {who} is watching for commercials"
             : $"{who} is watching for commercials";
     }
+
+    // The menu's name for one of its picks. Any other goes by its model, its effort and how it was reached.
+    public static string NameOf(CommercialUse use) =>
+        Models.Where(pick => $"{pick.Provider}-cli" == use.Via && pick.Model == use.Model && pick.Effort == use.Effort)
+            .Select(pick => pick.Name)
+            .FirstOrDefault()
+        ?? $"{use.Model}{(use.Effort is null ? "" : $", {use.Effort}")} ({use.Via})";
 
     private static string NameOf(string model) =>
         Models.Where(choice => choice.Model == model).Select(choice => choice.Name).FirstOrDefault() ?? model;

@@ -62,7 +62,7 @@ C:\Users\Andy\Playlists\tv.m3u
 
 ## 🤖 AI Settings
 
-AndyTV can mute commercials. Every 3 seconds your own AI looks at a small picture of the channel, and while it sees a
+AndyTV can mute commercials. Every few seconds your own AI looks at a small picture of the channel, and while it sees a
 commercial, the sound is off.
 
 **1. Sign in to an AI** on the PC that runs AndyTV. Either plan works:
@@ -75,17 +75,22 @@ commercial, the sound is off.
 | Model | Good to know |
 | --- | --- |
 | **Claude Haiku** (default) | Answers in about a second and uses the least of your plan |
-| **Claude Sonnet** | Just as fast, and tells ads and shows apart better, but uses more of your plan |
+| **Claude Sonnet** | Just as fast and makes slightly fewer mistakes, but uses almost 20 times as much of your plan |
 | **ChatGPT Luna** | About 3 seconds an answer, so it mutes and unmutes later than Claude |
 | **ChatGPT Terra** | The same, with a bigger model |
 
-When a model can't answer, such as when its plan is used up, the one of the same size on your other plan does.
+Each one uses the effort level that did best in tests, so there's nothing else to set. When a model can't answer, such as
+when its plan is used up, the one of the same size on your other plan does.
 
 **3. Turn on Menu → Manage → Mute Commercials** and watch as usual. A message says which model is watching.
 
 - It mutes after three answers in a row that say commercial, and unmutes after about 3 seconds of the show, so one wrong
-  answer changes nothing. Around a commercial it checks every second, so with Claude either takes about 5 seconds.
-- An ad that looks like a show, such as a movie trailer or a promo for another show, can still slip through.
+  answer changes nothing. With Claude that's usually 5 to 10 seconds into a break, and about 6 seconds after it.
+- A break that outlasts one ad is rarely over before 2 minutes, so from 30 seconds in until then it takes 10 seconds of the
+  show to unmute. That keeps an ad that looks like a show, such as a movie trailer, from bringing the sound back. One can
+  still slip through.
+- It checks every 3 seconds, every second when something may be changing, and every 6 seconds for 2 minutes after a break,
+  as the next one is rarely that soon.
 - Your own mute wins. What you mute stays muted, and when you unmute a commercial, the rest of that break plays.
 - If the AI stops answering, the sound comes back after 20 seconds.
 - Each window has its own, and it's off each time AndyTV starts, so it only uses your plan when you turn it on.
@@ -97,16 +102,22 @@ channel came on:
 ```
 [COMMERCIALS] Muted US: FOX NEWS HD at 5:02:11 PM
 [COMMERCIALS] Unmuted US: FOX NEWS HD at 5:04:35 PM, after 2 min 24 s
-[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 171 answered (54 show, 115 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
+[COMMERCIALS] US: FOX NEWS HD, 5:00:00 PM to 5:05:00 PM: 101 answered (49 show, 50 commercial, 2 unsure), 0 failed, 1.1 s an answer. Muted once, for 2 min 24 s. Answered by claude-cli (claude-haiku-5-5), 64% of 5-hour and 93% of 7-day left.
 ```
 
-**AI Settings**, at the end of the **Commercial AI** menu, has a **Test** button and two boxes. **Test** says which AI
+**Usage**, in the **Commercial AI** menu, adds up the last 7 days for each model: how long it was on, how many checks it
+made, what those cost at API prices, and about how much of a week on Claude Max 20x that is. An hour of TV comes to about
+$0.18 (0.01%) with Claude Haiku and $3.30 (0.15%) with Claude Sonnet. On a plan you don't pay those dollars. Codex doesn't say
+what a check costs, so ChatGPT's rows only have the time and the checks.
+
+**AI Settings**, at the end of the same menu, has a **Test** button and two boxes. **Test** says which AI
 answered, how long it took and how much of your plan is left. Clear a box to get its default back.
 
 - **AI config** – what the model you picked uses. Change it to use any model or provider a
   [Herrick.AI config](https://github.com/aherrick/Herrick.AI#settings) supports, and it's in the menu as **Your Own
   Config**. To keep an API key out of it, write `"${NAME}"` to read it from an environment variable.
-- **Prompt** – what the AI is asked about each picture. AndyTV adds the channel's name and how to answer.
+- **Prompt** – what the AI is asked about each picture. AndyTV adds the channel's name, what the AI said about the last
+  picture, and how to answer.
 
 ## 🔄 Updates
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Herrick.AI;
 
 namespace AndyTV;
 
@@ -6,11 +7,18 @@ namespace AndyTV;
 // answers. Made and used on the UI thread.
 sealed class CommercialWatcher
 {
+    // A check stands for the time since the one before, but not for a gap, such as when the PC slept.
+    private static readonly TimeSpan LongestGap = TimeSpan.FromSeconds(15);
+
     private readonly CommercialAi _ai;
     private readonly string _channel;
     private readonly Func<Task<byte[]>> _takePicture;
     private readonly Action<string> _showToast;
     private readonly CommercialTracker _tracker;
+
+    // What the checks used, until it's saved.
+    private readonly List<CommercialUse> _uses = [];
+    private DateTime _countedAt = DateTime.UtcNow;
 
     private string _answeredBy;
     private int _failures;
@@ -52,6 +60,7 @@ sealed class CommercialWatcher
         if (_tracker.IsLineDue(DateTime.Now))
         {
             LogLine();
+            SaveUsage();
         }
     }
 
@@ -60,6 +69,24 @@ sealed class CommercialWatcher
     {
         _stopped = true;
         LogLine();
+        SaveUsage();
+    }
+
+    public void SaveUsage()
+    {
+        if (_uses.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            CommercialUsage.Add(_uses);
+            _uses.Clear();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Another window was saving its own. These are saved with the next ones.
+        }
     }
 
     private async Task Run()
@@ -74,15 +101,15 @@ sealed class CommercialWatcher
         }
     }
 
-    // A check starts every 3 seconds during the show. While a commercial may be starting or ending it's every second, or
-    // as soon as the last one answers. After a failure it waits twice as long each time, up to about 3 minutes.
+    // From the start of one check to the start of the next, or as soon as it answers when that takes longer. After a
+    // failure it waits twice as long each time, up to about 3 minutes.
     private TimeSpan Wait(TimeSpan took)
     {
         if (_failures > 0)
         {
             return TimeSpan.FromSeconds(3 * Math.Pow(2, Math.Min(_failures, 7) - 1));
         }
-        var wait = TimeSpan.FromSeconds(_tracker.IsSettled ? 3 : 1) - took;
+        var wait = _tracker.Pace(DateTime.Now) - took;
         return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
     }
 
@@ -94,9 +121,14 @@ sealed class CommercialWatcher
             {
                 return;
             }
-            var (answer, result, took) = await _ai.AskAsync(picture, _channel);
+            var (answer, result, took) = await _ai.AskAsync(picture, _channel, _tracker.Last);
             _failures = 0;
-            if (!_stopped)
+            Count(result);
+            if (_stopped)
+            {
+                SaveUsage();
+            }
+            else
             {
                 _answeredBy = CommercialAi.Describe(result);
                 if (_ai.Introduce(result) is { } introduction)
@@ -110,6 +142,22 @@ sealed class CommercialWatcher
         {
             Fail(ex.Message);
         }
+    }
+
+    private void Count(Result result)
+    {
+        var now = DateTime.UtcNow;
+        var since = now - _countedAt;
+        _countedAt = now;
+        _uses.Add(new CommercialUse(
+            now,
+            result.Route.Id,
+            result.Route.Model,
+            result.Route.Effort,
+            1,
+            (since < LongestGap ? since : LongestGap).TotalMinutes,
+            result.Usage?.ApiEquivalentUsd ?? 0,
+            result.Usage?.CostUsd ?? 0));
     }
 
     // Only the first failure since the last line is logged with its reason; the rest are counted.
