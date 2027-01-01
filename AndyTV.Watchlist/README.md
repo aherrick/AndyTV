@@ -47,15 +47,16 @@ names ("Oilers @ Blue Jackets"), saved with each event; an edition saved without
 
 Timeline, Weekend's Timeline and All, and Upcoming are one kind of list: every event under its start time, with filters
 for the sport, league and network (and the time of day on Upcoming) and a search. On the list's own day a red line marks
-the time and the start times above it fold away, except while a ranked game there may still be on. The feeds don't say
-when a game ends, so `app.js` goes by how long each sport usually runs. A crowded start time folds to its first few games.
+the time, and the list opens scrolled to it, with the filters pinned under the tabs. It goes back there after a filter or
+another tap on the tab, and never moves by itself. A crowded start time folds to its first few games.
 A game on several networks shows one and a "+2" that opens the rest. A search looks through every game, so from Timeline's
 Top 20 it opens All. The browser remembers whether the lists show cards or lines, and whether they show odds.
 
 The Plan tab shows the watch plan's `headline` and `summary` in a banner, then each step's `instruction` beside its second
 game and `secondScreen`. An edition saved before `headline` and `secondScreen` were asked for leaves them out. Its headings
 use full team names ("Army Black Knights vs Virginia Tech Hokies"), saved with each event. On its own day the plan opens on
-the step to watch now, which is the No. 1 game for as long as it may still be on. The summary is one or two short paragraphs.
+the step to watch now, which is the No. 1 game for as long as it may still be on. The feeds don't say when a game ends, so
+`app.js` goes by how long each sport's games run. The summary is one or two short paragraphs.
 It ends on the best late game, or on the day's main advice when nothing starts after the No. 1 game. The Game Plan card for
 Instagram and X shows only the headline, the plan's games and that last sentence, so the prompt asks for one that is clear
 on its own.

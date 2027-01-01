@@ -71,7 +71,6 @@ function show(target, picked) {
   const panel = panelFor(tab);
   if (picked || !view || panel.hidden) for (const s of picks.values()) Object.assign(s, nothing);
   if (picks.has(panel)) dropUnavailable(panel, Object.assign(picks.get(panel), picked), picked);
-  showEarlier = false;
 
   document.body.dataset.tab = tab;
   for (const button of $$(".tabs [data-go]")) mark(button, button.dataset.go === tab, "page");
@@ -232,8 +231,9 @@ const easternDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_Yo
 const hours = (count) => count * 60 * 60 * 1000;
 const today = (days, now) => [now - hours(4), now].map((time) => easternDate.format(time)).find((day) => days.includes(day)) ?? null;
 
-// How long a game usually runs, in hours. The feeds don't say when one ends, so this is only how long it may be on.
-const lengths = { Football: 3.5, Hockey: 2.75, Basketball: 2.5, Soccer: 2, Golf: 5, Tennis: 5 };
+// How long a game runs, in hours, for the Plan's step to watch now. The feeds don't say when one ends, so this is only how
+// long it may be on. Football's is a long college game.
+const lengths = { Football: 4, Hockey: 2.75, Basketball: 2.5, Soccer: 2, Golf: 5, Tennis: 5 };
 const mayBeOn = (start, sport, now) => now < start + hours(lengths[sport] ?? 3);
 
 // "in 15 min", "in 1h 15m" or "45 min ago".
@@ -243,26 +243,10 @@ function countdown(start, now) {
   return start > now ? `in ${text}` : minutes ? `${text} ago` : "starting now";
 }
 
-function make(className, html) {
-  const el = document.createElement("li");
-  el.className = className;
-  el.innerHTML = html;
-  return el;
-}
-const nowLine = make("now", '<strong>Now</strong> <time></time> <button type="button" class="earlier"></button>');
-const columns = make("columns", "<span>League</span><span>Matchup</span><span>Network</span><span>Spread</span><span>Total</span><span>Rank</span>");
-columns.ariaHidden = true;
-let showEarlier = false;
+const nowLine = Object.assign(document.createElement("li"), { className: "now", innerHTML: "<strong>Now</strong> <time></time>" });
 
-// Puts one of those before a start time, or at the end of its list. Moved only when it has to be, since moving it takes
-// the focus off its button.
-function place(el, list, before = null) {
-  if (el.parentElement !== list || el.nextElementSibling !== before) list.insertBefore(el, before);
-}
-
-// Lays the matching games out under their start times. On today's list a red line marks the time, and the start times
-// above it fold away, except while a ranked game there may still be on. Everything stays if nothing else is left.
-// A crowded start time folds to its first few cards. The list layout and a search show them all.
+// Lays the matching games out under their start times, with a red line at the time on today's list. A crowded start time
+// folds to its first few cards. The list layout and a search show them all.
 function arrange(panel) {
   const s = picks.get(panel);
   const now = Date.now();
@@ -278,13 +262,10 @@ function arrange(panel) {
   }
   const onClock = open.filter((slot) => slot.day === day);
   const next = onClock.find((slot) => !(slot.start <= now));
-  const past = onClock.filter((slot) => slot.start <= now && !slot.shown.some((game) => game.ranked && mayBeOn(slot.start, game.sport, now)));
-  const folds = !s.q && past.length > 0 && past.length < open.length;
 
   const limit = phone.matches ? 3 : root.dataset.layout === "list" ? Infinity : 12;
   for (const slot of open) {
     const { el, shown: list } = slot;
-    el.hidden = folds && !showEarlier && past.includes(slot);
     el.querySelector(".until").textContent = slot.day === day && slot.start ? countdown(slot.start, now) : "";
     el.querySelector(".count").textContent = `${list.length} ${noun(list)}`;
 
@@ -304,19 +285,26 @@ function arrange(panel) {
     el.classList.toggle("next", slot === next && Boolean(slot.start));
   }
 
-  // The list layout's column heads go above the first start time still showing.
-  const first = open.find((slot) => !slot.el.hidden);
-  if (first) place(columns, first.el.parentElement, first.el);
   if (onClock.length) {
-    const [time, earlier] = nowLine.querySelectorAll("time, button");
-    const over = past.flatMap((slot) => slot.shown);
-    time.textContent = clock.format(now);
-    earlier.hidden = !folds;
-    earlier.ariaExpanded = showEarlier;
-    earlier.textContent = showEarlier ? `Hide earlier ${noun(over)}` : `${over.length} earlier ${noun(over)}`;
-    place(nowLine, onClock[0].el.parentElement, next === first ? columns : next?.el);
+    nowLine.querySelector("time").textContent = clock.format(now);
+    onClock[0].el.parentElement.insertBefore(nowLine, next?.el ?? null);
   } else nowLine.remove();
-  for (const section of days) section.hidden = !section.contains(nowLine) && !open.some((slot) => !slot.el.hidden && section.contains(slot.el));
+  for (const section of days) section.hidden = !open.some((slot) => section.contains(slot.el));
+}
+
+// Past the header, the tab bar is pinned.
+const header = document.querySelector(".site-header");
+const headerEnd = () => header.offsetTop + header.offsetHeight;
+
+// Scrolls the open list to its red line, a bit below the middle of the window: what just started is above it and what's
+// next is below. False when there's no line, when it's that high up anyway, or in a search, which starts at its first game.
+function toNow() {
+  const panel = openPanel();
+  if (!panel.contains(nowLine) || picks.get(panel).q) return false;
+  const top = nowLine.getBoundingClientRect().top + scrollY - innerHeight * 0.6;
+  if (top <= headerEnd()) return false;
+  scrollTo(0, top);
+  return true;
 }
 
 const plan = panels.get("plan");
@@ -364,8 +352,14 @@ function bringIn(row) {
 
 function pick(panel, changes) {
   Object.assign(picks.get(panel), changes);
-  update(panel);
+  reopen(panel);
   save();
+}
+
+// After a pick or a search. Today's list, whose toolbar is pinned, also goes back to where it opens.
+function reopen(panel) {
+  update(panel);
+  if (panel.contains(nowLine) && !toNow()) scrollTo(0, Math.min(scrollY, headerEnd()));
 }
 
 // What's picked in the open list; nothing on a tab without chips.
@@ -435,19 +429,18 @@ function route(reloaded) {
   save();
 }
 
-const header = document.querySelector(".site-header");
-
 document.addEventListener("click", (e) => {
   const button = e.target.closest("button");
   const panel = button?.closest(".panel");
   const { go, jump, filter, league, open, layout, plan: planPick } = button?.dataset ?? {};
   if (go) {
-    // Scrolled past the header: keep the tab bar pinned and start the new list at its top. Measured first, since
-    // show() can briefly empty the page while it swaps panels, which pulls the scroll back to the top.
-    const top = Math.min(scrollY, header.offsetTop + header.offsetHeight);
+    // Today's list opens at the time. Any other, scrolled past the header, keeps the tab bar pinned and starts at its
+    // top. Measured first, since show() can briefly empty the page while it swaps panels, which pulls the scroll back
+    // to the top.
+    const top = Math.min(scrollY, headerEnd());
     show(go);
     save(!go.includes(":"));
-    scrollTo(0, top);
+    if (!toNow()) scrollTo(0, top);
   } else if (button?.matches(".card-share")) {
     const card = button.closest(".game");
     if (card) shareGame(button, card);
@@ -485,9 +478,6 @@ document.addEventListener("click", (e) => {
     arrange(panel);
     // Folding a long one back up would leave the page further down.
     if (!slot.open) button.scrollIntoView({ block: "nearest" });
-  } else if (button?.matches(".earlier")) {
-    showEarlier = !showEarlier;
-    arrange(panel);
   } else if (open) {
     // On a phone the search and the dropdowns each open from a button. Closing the search clears it.
     const opened = button.closest(".toolbar").classList.toggle(open);
@@ -497,7 +487,7 @@ document.addEventListener("click", (e) => {
   } else if (layout) {
     root.dataset.layout = layout;
     localStorage.setItem("andytv-layout", layout);
-    update(panel);
+    reopen(panel);
   } else if (planPick) {
     planView = planPick;
     arrangePlan();
@@ -528,7 +518,7 @@ document.addEventListener("input", ({ target }) => {
   const q = target.value.trim() && target.value;
   if (q && knownViews.has(`${tab}:all`)) views[tab] = "all";
   Object.assign(picks.get(panel), { q });
-  update(panel);
+  reopen(panel);
   clearTimeout(typing);
   typing = setTimeout(save, 400);
 });
@@ -538,7 +528,15 @@ phone.addEventListener("change", () => refresh(openPanel()));
 
 // Back and Forward, or another # pasted into the address.
 addEventListener("popstate", () => route());
-route(performance.getEntriesByType("navigation")[0]?.type === "reload");
+const arrival = performance.getEntriesByType("navigation")[0]?.type;
+route(arrival === "reload");
+
+// Today's list opens at the time, unless the address names a game or Back returns to where it was. A reload would return
+// there too, so that's off until the page has loaded.
+if (arrival !== "back_forward" && !linkedCard() && toNow()) {
+  history.scrollRestoration = "manual";
+  addEventListener("load", () => setTimeout(() => (history.scrollRestoration = "auto")));
+}
 
 // Native share sheet, else copies the link and marks the button for a moment, else shows the link to copy by hand,
 // since an in-app browser can allow neither. Only a title goes with it: given a text too, an iPhone's Copy takes the
@@ -636,7 +634,7 @@ addEventListener("DOMContentLoaded", () => {
   }
 });
 
-// Timeline and Plan follow the clock, minute by minute.
+// Timeline and Plan follow the clock, minute by minute. The red line moves, but never the page.
 function tick() {
   const panel = openPanel();
   if (slots.has(panel)) arrange(panel);

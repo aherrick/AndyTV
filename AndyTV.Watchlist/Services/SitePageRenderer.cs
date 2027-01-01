@@ -72,7 +72,7 @@ public static partial class SitePageRenderer
             panels.AddRange(
             [
                 TopPanel("weekend:top", weekend, WatchlistKind.Weekend, all, Art(weekend.Art?.Top), views),
-                SchedulePanel("weekend", WeekendDays(weekend), "No TV listed", above: views),
+                SchedulePanel("weekend", WeekendDays(weekend), "No TV listed", views),
             ]);
         }
 
@@ -330,8 +330,8 @@ public static partial class SitePageRenderer
     }
 
     // Timeline, Weekend's Timeline and All, and Upcoming are one list: every event under its start time, with a toolbar
-    // that filters it. The Top 20 | All switch goes in the toolbar, Weekend's switch and Upcoming's days above it.
-    // On a phone the filters and the search open from their buttons.
+    // that filters it, which is pinned on the list's own day. The view switch and the list layout's column heads go in the
+    // toolbar, Upcoming's days above it. On a phone the filters and the search open from their buttons.
     private static string SchedulePanel(string tab, List<ScheduleDay> days, string noNetwork, string views = "", string above = "")
     {
         var times = tab == "upcoming" ? Picker("part", "Time of day", Icons.Clock) : "";
@@ -344,6 +344,7 @@ public static partial class SitePageRenderer
             <label class="search">{Icons.Search}<input type="search" placeholder="Find a team or event" aria-label="Find a team or event" autocomplete="off"></label>
             <div class="layouts"><button type="button" data-layout="grid" aria-label="Show as cards" title="Cards">{Icons.Grid}</button><button type="button" data-layout="list" aria-label="Show as a list" title="List">{Icons.Lines}</button></div>
             <div class="pickers">{Picker("league", "League", Icons.Trophy)}{Picker("net", "Network", Icons.Broadcast)}{times}<button type="button" class="reset" hidden>{Icons.Undo}Reset</button><label class="odds-switch">Show odds<input type="checkbox" role="switch"></label></div>
+            <div class="columns" aria-hidden="true"><span>League</span><span>Matchup</span><span>Network</span><span>Spread</span><span>Total</span><span>Rank</span></div>
             </div>
             """;
         var lists = days.Select(day =>

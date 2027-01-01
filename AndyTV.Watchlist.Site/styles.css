@@ -1048,6 +1048,21 @@ svg.star {
   border-bottom: 1px solid var(--border);
 }
 
+/* Today's list opens partway down, so its toolbar stays pinned under the tabs, unless the window is too short for that,
+   like a phone on its side */
+@media (min-height: 500px) {
+  .schedule:has(.now) .toolbar {
+    position: sticky;
+    top: calc(env(safe-area-inset-top) + var(--tabs) - 1px);
+    z-index: 4;
+
+    margin-top: -5px;
+    padding-top: 5px;
+
+    background: var(--bg);
+  }
+}
+
 .toolbar .subtabs,
 .toolbar .total {
   margin-right: auto;
@@ -1183,8 +1198,7 @@ svg.star {
   height: 14px;
 }
 
-.reset:hover,
-.earlier:hover {
+.reset:hover {
   color: var(--accent-2);
 }
 
@@ -1278,21 +1292,6 @@ svg.star {
   background: color-mix(in srgb, var(--now) 55%, transparent);
 }
 
-.earlier,
-.more[aria-expanded] {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.earlier {
-  order: 1;
-  padding: 6px 0;
-
-  color: var(--muted);
-}
-
-.earlier::before,
 .more[aria-expanded]::before {
   content: "";
 
@@ -1306,7 +1305,6 @@ svg.star {
   translate: 0 -2px;
 }
 
-.earlier[aria-expanded="false"]::before,
 .more[aria-expanded="true"]::before {
   rotate: 225deg;
   translate: 0 2px;
@@ -1314,8 +1312,12 @@ svg.star {
 
 /* Folds a crowded start time, and stays clear of the pinned bars when that scrolls back to it */
 .more[aria-expanded] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
   padding: 11px 4px 0;
-  scroll-margin: 150px 0 24px;
+  scroll-margin: 220px 0 24px;
 
   color: var(--accent-2);
 
@@ -2207,9 +2209,13 @@ svg.star {
     grid-column: 3 / -1;
   }
 
+  /* The last line of the toolbar, level with the games */
   [data-layout="list"] .columns {
+    order: 2;
+    flex: 1 0 calc(100% - 130px);
+
     margin-left: 130px;
-    padding-block: 0 7px;
+    padding-block: 0;
 
     color: var(--muted);
 
