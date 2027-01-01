@@ -25,6 +25,10 @@
       "rewrite": "/contact.html"
     },
     {
+      "route": "/insta",
+      "rewrite": "/insta.html"
+    },
+    {
       "route": "/img/andytvwatchlist_header3.png",
       "rewrite": "/img/header.webp"
     }

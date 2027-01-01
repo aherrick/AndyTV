@@ -97,6 +97,10 @@ The share button links a Weekend or filtered list on its archived page, like a s
 that day. Unfiltered Top, Timeline and Plan link the live page. A share that goes through sends Google Analytics a
 `share` event: Content type is what was shared (`game`, or the tab) and Content ID is the link.
 
+`/insta` is the link to share in place of the Instagram profile. Instagram gives a profile link a 150 px picture, which
+Messages stretches until it's blurry, so this page brings a sharp one. It's `insta.html` and `img/insta.jpg` in the site
+folder, not something the function renders, so a change to it goes live with `publish-watchlist-site` alone.
+
 `INSTAGRAM_ACCESS_TOKEN` is only the seed: the function refreshes it on each post and keeps
 the current token in the private `andytv-watchlist-private` container. After setting a new
 seed token, delete `instagram-token.txt` from that container.
