@@ -36,6 +36,13 @@ jobs:
           Start-Process publish\AndyTV.exe --make-plugin-list -Wait
           if (-not (Test-Path publish\libvlc\win-x64\plugins\plugins.dat)) { throw "VLC made no plugin list" }
 
+      # Syncfusion comes with 46 themes, 234 MB of them, and the Guide uses one.
+      - name: Keep only the Guide's theme
+        shell: powershell
+        run: |
+          $theme = (Select-String publish\wwwroot\index.html -Pattern 'Syncfusion.Blazor.Themes/([^"]+)').Matches[0].Groups[1].Value
+          Remove-Item publish\wwwroot\_content\Syncfusion.Blazor.Themes\* -Exclude $theme
+
       - name: Package and release with Velopack
         shell: powershell
         env:
