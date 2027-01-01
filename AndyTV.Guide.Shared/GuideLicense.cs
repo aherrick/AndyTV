@@ -7,6 +7,6 @@ public static class GuideLicense
 {
     public static void Register() =>
         SyncfusionLicenseProvider.RegisterLicense(
-            "Ngo9BigBOggjHTQxAR8/V1JBaF5cXmRCd1p/TH5YfUNzdUVEY1ZUTXxaS1ZhSXxVdkxhUH5acHxXR2JaUUF9XEc="
+            "Ngo9BigBOggjHTQxAR8/V1JCaF5cX2tCd1p/TH5YfUNzdUVEY1ZUTXxaS1ZhSXxUdkRjWH5ZdHZQQ2deWE19XEQ="
         );
 }
