@@ -112,8 +112,8 @@ public static partial class SitePageRenderer
             {{Icons.Sprite}}
             {{Header(date, share, effects)}}
             <nav class="tabs" aria-label="Watchlist sections"><div>{{string.Concat(tabs)}}</div></nav>
-            <main class="wrap">{{string.Concat(panels)}}</main>
-            {{Footer($"""<p class="updated">{updated}</p>""")}}
+            <main class="wrap">{{string.Concat(panels)}}<p class="list-updated">{{updated}}</p></main>
+            {{Footer()}}
             <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pwa-add-to-homescreen@4.4.0/dist/add-to-homescreen.min.css">
             <script defer src="https://cdn.jsdelivr.net/npm/pwa-add-to-homescreen@4.4.0/dist/add-to-homescreen.min.js"></script>
             <script>{{Script}}</script>
@@ -286,11 +286,25 @@ public static partial class SitePageRenderer
             </div></header>
             """;
 
-    private static string Footer(string extra = "") =>
+    // The same footer as domicilecloud.solutions, with this site's links.
+    private static string Footer() =>
         $"""
             <footer class="site-footer">
-            <p>Made with ❤️ by <a href="https://x.com/andrew_herrick" target="_blank" rel="noopener">@andrew_herrick</a> · <a href="https://x.com/andytvwatchlist" target="_blank" rel="noopener">@andytvwatchlist</a> · <a href="/archive/">Archive</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a></p>
-            {extra}
+            <div class="company">
+            <img src="https://domicilecloud.solutions/favicon.svg" alt="" width="36" height="36">
+            <div>
+            <a href="https://domicilecloud.solutions/" target="_blank" rel="noopener">Domicile Cloud Solutions LLC</a>
+            <p>Built with ❤️ by <a href="https://x.com/andrew_herrick" target="_blank" rel="noopener">@andrew_herrick</a></p>
+            </div>
+            </div>
+            <nav aria-label="Footer">
+            <a href="https://x.com/andytvwatchlist" target="_blank" rel="noopener">@andytvwatchlist</a>
+            <a href="/archive/">Archive</a>
+            <a href="/about">About</a>
+            <a href="/contact">Contact</a>
+            <a href="/privacy">Privacy</a>
+            <span>© {EasternTimeZone.Today.Year}</span>
+            </nav>
             </footer>
             """;
 

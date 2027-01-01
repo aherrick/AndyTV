@@ -83,7 +83,11 @@ body[data-tab="upcoming"] .not-upcoming {
   display: none;
 }
 
+/* A column as tall as the window, so the footer stays at the bottom of a short page */
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
   margin: 0;
 
   background: var(--bg);
@@ -133,6 +137,7 @@ body {
 }
 
 .wrap {
+  flex: 1;
   padding-bottom: 48px;
 }
 
@@ -299,16 +304,14 @@ body > div[aria-hidden="true"] {
   font-size: 0.82rem;
 }
 
-.archive-nav a,
-.site-footer a {
+.archive-nav a {
   color: var(--accent-2);
 
   font-weight: 600;
   text-decoration: none;
 }
 
-.archive-nav a:hover,
-.site-footer a:hover {
+.archive-nav a:hover {
   text-decoration: underline;
 }
 
@@ -1677,13 +1680,77 @@ svg.star {
    FOOTER AND PLAIN PAGES
    ======================================================== */
 
-.site-footer {
-  padding: 24px var(--edge) calc(40px + env(safe-area-inset-bottom));
+/* When the list was last updated, under it */
+.list-updated {
+  margin-top: 24px;
 
   color: var(--muted);
 
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   text-align: center;
+}
+
+/* The same footer as domicilecloud.solutions, in this site's colors */
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  width: min(var(--wrap), 100% - 2 * var(--edge));
+  margin-inline: auto;
+  padding-block: 28px calc(28px + env(safe-area-inset-bottom));
+
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.site-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+}
+
+.site-footer a {
+  color: inherit;
+
+  text-decoration: none;
+}
+
+.site-footer a:hover {
+  text-decoration: underline;
+}
+
+.company {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.company div > a {
+  color: var(--text);
+
+  font-weight: 600;
+}
+
+.company p {
+  margin: 0;
+}
+
+.company p a {
+  color: var(--accent-2);
+}
+
+@media (max-width: 799px) {
+  .site-footer,
+  .company {
+    flex-direction: column;
+
+    text-align: center;
+  }
 }
 
 .updated {
