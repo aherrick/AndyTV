@@ -91,10 +91,13 @@ when its plan is used up, the one of the same size on your other plan does.
 **3. Turn on Menu → Manage → Mute Commercials** and watch as usual. A message says which model is watching.
 
 - It mutes after three answers in a row that say commercial, and unmutes after about 3 seconds of the show, so one wrong
-  answer changes nothing. With Claude that's usually 5 to 10 seconds into a break, and about 6 seconds after it.
+  answer changes nothing. With Claude that's usually 5 to 10 seconds into a break, and about as long after it.
+- Some ads look just like a show, such as a movie trailer. So before it unmutes, it also looks for the channel's own logo,
+  banner or score, which ads don't have. Without one, it takes 15 seconds of the show to unmute. On a channel that has none,
+  that's only the first time.
 - A break that outlasts one ad is rarely over before 2 minutes, so from 30 seconds in until then it takes 10 seconds of the
-  show to unmute. That keeps an ad that looks like a show, such as a movie trailer, from bringing the sound back. One can
-  still slip through.
+  show to unmute, even with the logo.
+- A promo for the channel's own shows can still slip through, as it often has the logo too.
 - It checks every 2 seconds during a show, every 3 seconds during a break, and every second when something may be changing.
 - **Mute** is your own and works apart from this. What you mute stays muted, after a break too, and nothing is sent to the
   AI until you unmute it.

@@ -134,7 +134,7 @@ sealed partial class AiSettingsForm : Form
 
     private async Task<string> Ask(CommercialAi ai, byte[] picture)
     {
-        var (answer, result, took) = await ai.AskAsync(picture, _channelName());
+        var (answer, _, result, took) = await ai.AskAsync(picture, _channelName());
         var status = $"Said \u201c{answer.ToString().ToLowerInvariant()}\u201d in {took.TotalSeconds:0.0} s: {CommercialAi.Describe(result)}.";
         // Why an earlier choice in the config didn't answer, such as a plan that isn't signed in.
         var passedOver = result.Attempts.SkipLast(1).Select(a => $"{a.Id} ({a.Status})").ToList();

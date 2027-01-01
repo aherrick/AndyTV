@@ -14,7 +14,8 @@ public sealed class CommercialTests
 
     public CommercialTests() => _tracker = new("Fox News", false, Start, muted => _muted = muted, _log.Add);
 
-    // One answer after another, a second each unless said otherwise: s = show, c = commercial, u = unsure.
+    // One answer after another, a second each unless said otherwise: s = show, c = commercial, u = unsure. When the channel's
+    // own logo was asked for too: l = show with it, n = show without it, x = unsure without it.
     private void Answer(string answers, int seconds = 1)
     {
         foreach (var letter in answers)
@@ -22,11 +23,17 @@ public sealed class CommercialTests
             _now = _now.AddSeconds(seconds);
             var answer = letter switch
             {
-                's' => CommercialAnswer.Show,
+                's' or 'l' or 'n' => CommercialAnswer.Show,
                 'c' => CommercialAnswer.Commercial,
                 _ => CommercialAnswer.Unsure,
             };
-            _tracker.Add(answer, TimeSpan.FromSeconds(seconds), _now);
+            bool? logo = letter switch
+            {
+                'l' => true,
+                'n' or 'x' => false,
+                _ => null,
+            };
+            _tracker.Add(answer, logo, TimeSpan.FromSeconds(seconds), _now);
             _tracker.Tick(_now);
         }
     }
@@ -82,6 +89,61 @@ public sealed class CommercialTests
     }
 
     [TestMethod]
+    [DataRow("slll", false, DisplayName = "With the channel's logo on the screen, 3 seconds of the show unmute it")]
+    [DataRow("snnn", true, DisplayName = "Without it they don't, as it can be an ad that looks like a show")]
+    [DataRow("snnnnnnnnnnnnnn", true, DisplayName = "Nor do 14")]
+    [DataRow("snnnnnnnnnnnnnnn", false, DisplayName = "15 do, as the logo can be missing for a while")]
+    [DataRow("snlll", true, DisplayName = "The 3 seconds start once the logo is there")]
+    [DataRow("snllll", false, DisplayName = "And are enough then")]
+    [DataRow("sllxl", true, DisplayName = "A picture without it starts them again, even an unsure one")]
+    public void AnAdThatLooksLikeAShowLacksTheChannelsLogo(string answers, bool muted)
+    {
+        Answer("sccc" + answers);
+        Assert.AreEqual(muted, _muted);
+    }
+
+    [TestMethod]
+    [DataRow("lllllllll", true, DisplayName = "The logo doesn't shorten it")]
+    [DataRow("llllllllll", false, DisplayName = "But 10 seconds are still enough")]
+    [DataRow("nnnnnnnnnnnnnn", true, DisplayName = "Without the logo it's 15 here too")]
+    [DataRow("nnnnnnnnnnnnnnn", false, DisplayName = "And no more than that")]
+    public void EarlyInALongBreakTheLogoIsNotEnough(string answers, bool muted)
+    {
+        Answer("sccc" + new string('c', 30) + "s" + answers);
+        Assert.AreEqual(muted, _muted);
+    }
+
+    [TestMethod]
+    public void AChannelThatHasNoLogoIsOnlyWaitedForOnce()
+    {
+        Answer("sccc");
+        // A yes now and then can be another channel's, such as one whose show this is.
+        Answer("snnlnnnnlnnnnnnl");
+        Assert.IsFalse(_muted);
+
+        Answer(new string('s', 60) + "ccc");
+        Assert.IsTrue(_muted);
+        Answer("snnn");
+        Assert.IsFalse(_muted, "the show came back without one last time");
+
+        Answer(new string('s', 60) + "cccslll" + new string('s', 60) + "ccc");
+        Answer("snnn");
+        Assert.IsTrue(_muted, "now it did have one");
+    }
+
+    [TestMethod]
+    public void AnAdThatBroughtTheSoundBackSaysNothingAboutTheLogo()
+    {
+        Answer("sccc");
+        Answer("snnnnnnnnnnnnnnn");
+        Assert.IsFalse(_muted);
+        Answer("ccc");
+        Assert.IsTrue(_muted);
+        Answer("snnn");
+        Assert.IsTrue(_muted);
+    }
+
+    [TestMethod]
     public void ACommercialRightAfterTheShowCameBackIsTheSameBreak()
     {
         Answer("sccc" + new string('c', 120) + "ssss");
@@ -132,10 +194,11 @@ public sealed class CommercialTests
     [DataRow("sccc", false, DisplayName = "Not while the commercials go on")]
     [DataRow("scccs", true, DisplayName = "When the show may be back")]
     [DataRow("scccssss", false, DisplayName = "Not once it is")]
-    public void TheAiIsRemindedOfTheTickerBeforeTheSoundComesBack(string answers, bool reminded)
+    public void TheAiIsRemindedOfTheTickerAndAskedForTheLogoBeforeTheSoundComesBack(string answers, bool reminded)
     {
         Answer(answers);
         Assert.AreEqual(reminded, About().Contains("ticker"));
+        Assert.AreEqual(reminded, CommercialPrompt.AsksForLogo(_tracker.Last, _tracker.Muted));
     }
 
     [TestMethod]
@@ -334,6 +397,15 @@ public sealed class CommercialTests
     [DataRow("Unsure", nameof(CommercialAnswer.Unsure))]
     [DataRow("I can't tell from this.", nameof(CommercialAnswer.Unsure))]
     [DataRow("It shows a car.", nameof(CommercialAnswer.Unsure))]
+    [DataRow("show, yes", nameof(CommercialAnswer.Show))]
     public void AnAnswerIsTheFirstOfTheThreeWords(string text, string answer) =>
         Assert.AreEqual(answer, CommercialPrompt.Read(text).ToString());
+
+    [TestMethod]
+    [DataRow("show yes", true)]
+    [DataRow("Show, no", false)]
+    [DataRow("**Commercial** **No**", false)]
+    [DataRow("show", null)]
+    [DataRow("Show. Nothing is known about a logo.", null)]
+    public void TheLogoIsTheYesOrNo(string text, bool? logo) => Assert.AreEqual(logo, CommercialPrompt.ReadLogo(text));
 }

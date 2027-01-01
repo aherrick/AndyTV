@@ -127,7 +127,7 @@ sealed class CommercialWatcher
             {
                 return;
             }
-            var (answer, result, took) = await _ai.AskAsync(picture, _channel, _tracker.Last, _tracker.Muted);
+            var (answer, logo, result, took) = await _ai.AskAsync(picture, _channel, _tracker.Last, _tracker.Muted);
             _failures = 0;
             Count(result);
             if (_stopped)
@@ -141,7 +141,7 @@ sealed class CommercialWatcher
                 {
                     _showToast(introduction);
                 }
-                _tracker.Add(answer, took, DateTime.Now);
+                _tracker.Add(answer, logo, took, DateTime.Now);
             }
         }
         catch (Exception ex)

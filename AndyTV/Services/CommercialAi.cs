@@ -80,8 +80,9 @@ sealed class CommercialAi
         return settings.ToJsonString();
     }
 
-    // Throws UnavailableException, with the reasons, when nothing in the config answers.
-    public async Task<(CommercialAnswer Answer, Result Result, TimeSpan Took)> AskAsync(
+    // Whether the channel's own logo is on the screen is null when it isn't asked. Throws UnavailableException, with the
+    // reasons, when nothing in the config answers.
+    public async Task<(CommercialAnswer Answer, bool? Logo, Result Result, TimeSpan Took)> AskAsync(
         byte[] picture,
         string channel,
         CommercialAnswer last = CommercialAnswer.Unsure,
@@ -93,9 +94,10 @@ sealed class CommercialAi
         try
         {
             await File.WriteAllBytesAsync(file, picture);
+            var asksForLogo = CommercialPrompt.AsksForLogo(last, muted);
             var prompt = new Prompt($"{_prompt}\n\n{CommercialPrompt.About(channel, last, muted)}", Part.Image(file))
             {
-                Instructions = CommercialPrompt.AnswerFormat,
+                Instructions = CommercialPrompt.AnswerFormat(asksForLogo),
             };
             var started = Stopwatch.GetTimestamp();
             // Starting a CLI blocks for a moment, so it's kept off the UI thread.
@@ -104,7 +106,9 @@ sealed class CommercialAi
                 RefreshPath();
                 return _ai.QueryAsync(prompt);
             });
-            return (CommercialPrompt.Read(result.Text), result, Stopwatch.GetElapsedTime(started));
+            var took = Stopwatch.GetElapsedTime(started);
+            bool? logo = asksForLogo ? CommercialPrompt.ReadLogo(result.Text) : null;
+            return (CommercialPrompt.Read(result.Text), logo, result, took);
         }
         catch (UnavailableException)
         {

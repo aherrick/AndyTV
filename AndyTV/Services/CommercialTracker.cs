@@ -22,6 +22,10 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     private static readonly TimeSpan ShortBreak = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan ShowToUnmuteInBetween = TimeSpan.FromSeconds(10);
 
+    // And this long while the channel's own logo isn't on the screen, as it isn't during an ad. The longest that one kept
+    // looking like the show was 7 seconds.
+    private static readonly TimeSpan ShowToUnmuteWithoutLogo = TimeSpan.FromSeconds(15);
+
     // Unmuted after this long without an answer, such as when the internet drops.
     private static readonly TimeSpan LongestSilence = TimeSpan.FromSeconds(20);
 
@@ -36,6 +40,10 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // How many answers like the last one came in a row, and when the first of those pictures was taken.
     private int _inARow;
     private DateTime _since;
+    // The same for the show, but only since the last picture without the channel's logo.
+    private DateTime? _logoSince;
+    // Not on a channel that has none: the last time the show came back, it did so without it.
+    private bool _waitForLogo = true;
     private DateTime _lastAt;
     private DateTime? _commercialAt;
     // When you last unmuted it, and how many answers came since.
@@ -80,10 +88,14 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
     // Muted or unmuted here so recently that a click was meant to do the same.
     public bool JustChanged(DateTime now) => now - _changedAt < TimeSpan.FromSeconds(1);
 
-    // An unsure answer counts for neither.
-    public void Add(CommercialAnswer answer, TimeSpan took, DateTime now)
+    // An unsure answer counts for neither. The logo is null when it wasn't asked for.
+    public void Add(CommercialAnswer answer, bool? logo, TimeSpan took, DateTime now)
     {
         _took += took;
+        if (logo == false)
+        {
+            _logoSince = null;
+        }
         if (answer == CommercialAnswer.Unsure)
         {
             _unsure++;
@@ -112,6 +124,7 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
             Last = answer;
             _inARow = 0;
             _since = taken;
+            _logoSince = null;
         }
         _inARow++;
         _sinceUnmuted++;
@@ -120,13 +133,23 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
         {
             _commercialAt = now;
         }
+        else if (logo != false)
+        {
+            _logoSince ??= taken;
+        }
         if (commercial && !Muted && _inARow >= CommercialsNeeded(now))
         {
             StartBreak(now);
         }
-        else if (!commercial && Muted && taken - _since >= ShowNeeded(_since - _breakSince))
+        else if (!commercial && Muted)
         {
-            EndBreak("", now);
+            var needed = ShowNeeded(_since - _breakSince);
+            var withLogo = taken - _logoSince >= needed;
+            if (withLogo || taken - _since >= (_waitForLogo ? ShowToUnmuteWithoutLogo : needed))
+            {
+                _waitForLogo = withLogo;
+                EndBreak("", now);
+            }
         }
     }
 
@@ -203,8 +226,13 @@ sealed class CommercialTracker(string channel, bool mutedByYou, DateTime start, 
 
     private void StartBreak(DateTime now)
     {
+        if (now - _showSince < ShowIsBack)
+        {
+            // Still the same break, so it was an ad that brought the sound back. That says nothing about the channel's logo.
+            _waitForLogo = true;
+        }
         // Without any show before it, it was already on when the channel started.
-        if (_show > 0 && now - _showSince >= ShowIsBack)
+        else if (_show > 0)
         {
             _breakSince = now;
         }
