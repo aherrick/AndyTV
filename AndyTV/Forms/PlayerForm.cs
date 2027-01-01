@@ -943,11 +943,6 @@ internal sealed class PlayerForm : Form
     // Your own mute or unmute. Your mute takes over from the one for a commercial.
     private void SetMute(bool muted)
     {
-        if (muted && MutedForCommercial)
-        {
-            // Nothing else shows that the click did something.
-            ShowToast("Muted until you unmute it");
-        }
         _muted = muted;
         MutePlayer(muted);
         _commercialWatcher?.SetByYou(muted);

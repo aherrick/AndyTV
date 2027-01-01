@@ -39,14 +39,8 @@ sealed class CommercialWatcher
         _channel = channel;
         _takePicture = takePicture;
         _showToast = showToast;
-        _tracker = new CommercialTracker(channel, mutedByYou, DateTime.Now, Mute, line => Logger.Info($"[COMMERCIALS] {line}"));
+        _tracker = new CommercialTracker(channel, mutedByYou, DateTime.Now, mute, line => Logger.Info($"[COMMERCIALS] {line}"));
         _ = Run();
-
-        void Mute(bool muted)
-        {
-            mute(muted);
-            showToast(muted ? "Muted: commercial" : "Unmuted");
-        }
     }
 
     // Muted for a commercial, not by you.
