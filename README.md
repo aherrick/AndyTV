@@ -134,6 +134,7 @@ and restarts. Delta updates are off: applying one took longer than downloading t
 
 The [publish workflow](.github/workflows/publish.yml) builds each release with `vpk pack` and publishes it
 with `vpk upload github` (Velopack's [GitHub flow](https://docs.velopack.io/distributing/github-actions)).
+Before that it makes the list of VLC's plugins, so that the first start after an update is a quick one.
 Update details are in `%LocalAppData%\velopack\velopack_com.ajh.AndyTV.log`.
 
 ## 🤝 Contributing

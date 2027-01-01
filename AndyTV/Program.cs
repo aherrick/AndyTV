@@ -33,6 +33,12 @@ static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Logger.Info("[STARTUP] AndyTV starting");
 
+        if (args.Contains(Vlc.MakePluginListArg))
+        {
+            Vlc.MakePluginList();
+            return;
+        }
+
         var isNewInstance = args.Any(a => a.Equals(NewInstanceArg, StringComparison.OrdinalIgnoreCase));
         StartOnRight = args.Any(a => a.Equals(RightArg, StringComparison.OrdinalIgnoreCase));
         StartBordered = args.Any(a => a.Equals(BorderedArg, StringComparison.OrdinalIgnoreCase));
@@ -47,6 +53,8 @@ static class Program
                 return;
             }
         }
+
+        DllScan.Start();
 
         // Must run first so Velopack can handle install/update hooks. It also sets the app ID that
         // ties every window, including a New Window, to the shortcut's taskbar icon. A New Window

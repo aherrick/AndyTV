@@ -29,6 +29,13 @@ jobs:
         shell: powershell
         run: dotnet publish .\AndyTV\AndyTV.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Version=$env:VERSION -o publish
 
+      # Otherwise the first start after an update loads all ~320 VLC plugins to make this list (see Vlc.cs).
+      - name: Make VLC's plugin list
+        shell: powershell
+        run: |
+          Start-Process publish\AndyTV.exe --make-plugin-list -Wait
+          if (-not (Test-Path publish\libvlc\win-x64\plugins\plugins.dat)) { throw "VLC made no plugin list" }
+
       - name: Package and release with Velopack
         shell: powershell
         env:

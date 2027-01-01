@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using AndyTV.Data.Models;
 using AndyTV.Data.Services;
@@ -12,14 +11,6 @@ namespace AndyTV;
 internal sealed class PlayerForm : Form
 {
     private static string AppVersionName => $"AndyTV {Application.ProductVersion}";
-
-    private static readonly string VlcPluginCachePath = Path.Combine(
-        AppContext.BaseDirectory,
-        "libvlc",
-        $"win-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}",
-        "plugins",
-        "plugins.dat"
-    );
 
     // A blank 1x1 icon, shown over fullscreen video.
     private static readonly Cursor HiddenCursor = new(new Bitmap(1, 1).GetHicon());
@@ -128,13 +119,7 @@ internal sealed class PlayerForm : Form
             "--no-osd",
             "--no-snapshot-preview",
         ];
-        // Without plugins.dat VLC loads all ~320 plugin DLLs on every start. Writing it costs no more
-        // than that, and each update replaces the install folder, so the first start after one rebuilds it.
-        if (!File.Exists(VlcPluginCachePath))
-        {
-            vlcOptions.Add("--reset-plugins-cache");
-        }
-        _libVLC = new LibVLC([.. vlcOptions]);
+        _libVLC = Vlc.Create(vlcOptions);
 
         // Native VLC breadcrumbs (decoder/network errors) that often precede a hard crash.
         _libVLC.Log += OnLibVlcLog;
@@ -1047,6 +1032,10 @@ internal sealed class PlayerForm : Form
         if (_current is not { } current || !_playback.IsCompleted)
         {
             return;
+        }
+        if (_healthMonitor.HasStarted)
+        {
+            DllScan.Remember();
         }
 
         MediaStats stats = default;
