@@ -621,7 +621,7 @@ internal sealed class PlayerForm : Form
             _pending = null;
             UpdateCursor();
             StopCommercialWatcher();
-            RunPlayback(() => _mediaPlayer.Stop());
+            RunPlayback(StopPlayer);
         }
         else
         {
@@ -1098,7 +1098,7 @@ internal sealed class PlayerForm : Form
         var bufferMilliseconds = _config.NetworkBufferMilliseconds;
         RunPlayback(() =>
         {
-            _mediaPlayer.Stop();
+            StopPlayer();
             // A newer pick (or the sleep timer) came while this one waited its turn, so don't open it just to close it.
             if (channel != _current)
             {
@@ -1114,6 +1114,18 @@ internal sealed class PlayerForm : Form
             }
             _mediaPlayer.Play(media);
         });
+    }
+
+    // While VLC waits for more of a live stream, Stop() first plays out the sound it still has, about 1.5 s of it. Paused, it
+    // stops right away.
+    private void StopPlayer()
+    {
+        if (_mediaPlayer.State == VLCState.Playing)
+        {
+            _mediaPlayer.SetPause(true);
+            SpinWait.SpinUntil(() => _mediaPlayer.State != VLCState.Playing, 300);
+        }
+        _mediaPlayer.Stop();
     }
 
     private void OnPlaying(object sender, EventArgs e)
