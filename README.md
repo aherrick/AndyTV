@@ -127,6 +127,12 @@ answered, how long it took and how much of your plan is left. Clear a box to get
 - **Prompt** – what the AI is asked about each picture. AndyTV adds the channel's name, what the AI said about the last
   picture, and how to answer.
 
+## 🚀 Run at Startup
+
+**Menu → Manage → Run at Startup** starts AndyTV when you sign in to Windows. Windows itself waits 10 seconds or more before
+it starts its startup apps, so AndyTV also adds a task to the Task Scheduler that starts it sooner. Turning it off removes
+both, and turning AndyTV off under Windows' own startup apps works too.
+
 ## 🔄 Updates
 
 Use **Menu → Manage → Check for Updates** in an installed copy; it downloads the latest full package

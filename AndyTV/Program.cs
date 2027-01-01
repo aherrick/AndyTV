@@ -33,6 +33,15 @@ static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Logger.Info("[STARTUP] AndyTV starting");
 
+        if (args.Contains(StartupHelper.TaskArg))
+        {
+            StartupHelper.StartAfterSignIn();
+            return;
+        }
+        if (args.Contains(StartupHelper.RunKeyArg) && StartupHelper.StartedSinceSignIn)
+        {
+            return;
+        }
         if (args.Contains(Vlc.MakePluginListArg))
         {
             Vlc.MakePluginList();
@@ -54,6 +63,7 @@ static class Program
             }
         }
 
+        StartupHelper.NoteStart();
         DllScan.Start();
 
         // Must run first so Velopack can handle install/update hooks. It also sets the app ID that
@@ -61,7 +71,16 @@ static class Program
         // must not restart to apply a pending update, which would close the first window too.
         VelopackApp.Build()
             .SetAutoApplyOnStartup(!isNewInstance)
-            .OnAfterUpdateFastCallback(_ => SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero))
+            .OnAfterUpdateFastCallback(_ =>
+            {
+                SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+                // Adds the sign-in task for someone who turned this on before there was one.
+                if (StartupHelper.IsEnabled)
+                {
+                    StartupHelper.IsEnabled = true;
+                }
+            })
+            .OnBeforeUninstallFastCallback(_ => StartupHelper.IsEnabled = false)
             .Run();
 
         using (mutex)
