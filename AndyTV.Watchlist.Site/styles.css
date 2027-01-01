@@ -699,12 +699,10 @@ svg.star {
   border-radius: var(--radius);
 }
 
-.game.dark {
-  background: #020f1d;
-}
-
+/* The pictures' own night sky */
+.game.dark,
 .plan-banner {
-  background: #05131e;
+  background: #020f1d;
 }
 
 /* The words stay on top where a phone tucks the picture up under them */
@@ -955,15 +953,15 @@ svg.star {
   height: 16px;
 }
 
-/* The illustrations are the page's own navy at the top and to the left, so they fade into the card. Under the text on a
-   phone, tucked up into its empty sky. */
+/* The illustrations fill their side of the card and melt into its navy next to the words: on a phone under them, edge to
+   edge, with the picture's night sky at the top. */
 .art {
   display: block;
   width: 100%;
   height: auto;
-  margin-top: -18px;
+  margin-top: -14px;
 
-  mask-image: linear-gradient(transparent, #000 5%);
+  mask-image: linear-gradient(transparent, #000 8%);
 }
 
 /* A linked card flashes once when opened */
@@ -1961,13 +1959,10 @@ svg.star {
     background: color-mix(in srgb, var(--navy) 70%, transparent);
   }
 
-  /* The No. 1 game's headline across the top, then its words on the left and its picture on the right */
+  /* The No. 1 game's words on the left, and its picture over the rest of the card */
   .lead:has(.art) .body {
-    min-height: 290px;
-  }
-
-  .lead:has(.art) .body > :nth-child(n + 3) {
-    max-width: 48%;
+    width: 52%;
+    min-height: 310px;
   }
 
   .lead .body {
@@ -1985,17 +1980,16 @@ svg.star {
 
   .art {
     position: absolute;
-    right: -3.5%;
-    bottom: 0;
+    inset: 0 0 0 auto;
 
     width: 54%;
+    height: 100%;
     margin: 0;
 
+    object-fit: cover;
+
     /* The two steps between make it melt into the card, where an even fade looks cut off */
-    mask-image:
-      linear-gradient(90deg, transparent, rgb(0 0 0 / 0.25) 8%, rgb(0 0 0 / 0.7) 14%, #000 20%),
-      linear-gradient(transparent, #000 5%);
-    mask-composite: intersect;
+    mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.25) 8%, rgb(0 0 0 / 0.7) 15%, #000 23%);
 
     /* At some zoom levels the fade misses the first pixel, which leaves a thin line */
     clip-path: inset(0 0 0 1px);
@@ -2249,13 +2243,11 @@ svg.star {
   }
 
   .plan-banner:has(.art) .body {
-    width: 57%;
+    width: 54%;
   }
 
   .plan-banner .art {
-    right: 0;
-    width: 43%;
-    mask-image: linear-gradient(90deg, transparent, #000 42%), linear-gradient(transparent, #000 5%);
+    width: 49%;
   }
 
   .plan-banner h2 {

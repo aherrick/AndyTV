@@ -25,34 +25,24 @@ public sealed partial class WatchlistArtService(AppSettings settings, ILogger<Wa
     ];
 
     // Each picture's PNG, or null for one that couldn't be drawn, and the cost in dollars.
-    public async Task<(byte[] Top, byte[] Plan, double Cost)> Draw(
-        WatchlistKind kind,
-        DailyWatchlist watchlist,
-        List<SportsEvent> events,
-        CancellationToken cancellationToken
-    )
+    public async Task<(byte[] Top, byte[] Plan, double Cost)> Draw(SiteEdition edition, WatchlistKind kind, CancellationToken cancellationToken)
     {
         // Social posts wait for the art, so it can't take all night.
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeSpan.FromMinutes(12));
         try
         {
-            return await DrawOnce(kind, watchlist, events, limit.Token);
+            return await DrawOnce(edition, kind, limit.Token);
         }
         // As with the research, a session that fails on Copilot's side usually works the second time.
         catch (Exception ex) when (!limit.IsCancellationRequested)
         {
             logger.LogWarning(ex, "{kind} art failed on Copilot, retrying once.", kind);
-            return await DrawOnce(kind, watchlist, events, limit.Token);
+            return await DrawOnce(edition, kind, limit.Token);
         }
     }
 
-    private async Task<(byte[] Top, byte[] Plan, double Cost)> DrawOnce(
-        WatchlistKind kind,
-        DailyWatchlist watchlist,
-        List<SportsEvent> events,
-        CancellationToken cancellationToken
-    )
+    private async Task<(byte[] Top, byte[] Plan, double Cost)> DrawOnce(SiteEdition edition, WatchlistKind kind, CancellationToken cancellationToken)
     {
         await using var client = new CopilotClient(new CopilotClientOptions { GitHubToken = settings.CopilotGitHubToken });
         await client.StartAsync(cancellationToken);
@@ -82,7 +72,7 @@ public sealed partial class WatchlistArtService(AppSettings settings, ILogger<Wa
         await studio.Rpc.Tools.InitializeAndValidateAsync(cancellationToken);
 
         var brief = await director.SendAndWaitAsync<Brief>(
-            $"{settings.WatchlistArtPrompt}\nTODAY'S WATCHLIST:\n{Describe(kind, watchlist, events)}",
+            $"{settings.WatchlistArtPrompt}\nTODAY'S WATCHLIST:\n{Describe(edition, kind)}",
             timeout: TimeSpan.FromMinutes(4),
             cancellationToken: cancellationToken
         );
@@ -95,10 +85,12 @@ public sealed partial class WatchlistArtService(AppSettings settings, ILogger<Wa
         return (top, plan, cost);
     }
 
-    // What the pictures are about: the No. 1 game, the Game Plan and the games it moves between. An event's note has a
-    // neutral site's city.
-    private static string Describe(WatchlistKind kind, DailyWatchlist watchlist, List<SportsEvent> events)
+    // What the pictures are about: the day, its No. 1 game, the Game Plan and the games it moves between. An event's note has
+    // a neutral site's city.
+    private static string Describe(SiteEdition edition, WatchlistKind kind)
     {
+        var (watchlist, events) = (edition.Watchlist, edition.Events);
+
         object Game(WatchlistGame game) =>
             new
             {
@@ -114,6 +106,8 @@ public sealed partial class WatchlistArtService(AppSettings settings, ILogger<Wa
         return JsonSerializer.Serialize(
             new
             {
+                Edition = kind.ToString(),
+                Date = $"{edition.TargetDate:dddd, MMMM d}",
                 No1Game = Game(first),
                 No1Reason = first.Reason,
                 GamePlan = new { watchlist.WatchPlan.Headline, watchlist.WatchPlan.Summary },

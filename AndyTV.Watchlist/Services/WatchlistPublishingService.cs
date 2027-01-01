@@ -117,7 +117,7 @@ public sealed class WatchlistPublishingService(
         {
             // Drawing stops itself after 12 minutes. The wait is for a Copilot process that no longer answers at all.
             var (top, plan, cost) = await artService
-                .Draw(kind, edition.Watchlist, edition.Events, cancellationToken)
+                .Draw(edition, kind, cancellationToken)
                 .WaitAsync(TimeSpan.FromMinutes(13), cancellationToken);
             run.Cost += cost;
 

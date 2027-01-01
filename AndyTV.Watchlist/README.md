@@ -63,19 +63,19 @@ on its own.
 
 ## Illustrations
 
-`WatchlistArtService` draws two pictures for each edition with Copilot's image tool: the No. 1 matchup, behind that game on
+`WatchlistArtService` draws two pictures for each edition with Copilot's image tool: the No. 1 matchup, beside that game on
 Top, and that game with the other one to catch, beside the Game Plan. One session, the art director (`gpt-6.2-sol`), gets
-`WATCHLIST_ART_PROMPT` and the day's games, and describes both pictures. Code then runs the image tool in a second session
-with each description, `WATCHLIST_ART_STYLE` and the style pictures in `assets/art`, so every day keeps the same style. The
-director looks over each drawing with `WATCHLIST_ART_REVIEW`, and one it turns down gets a second try with a simpler idea.
-The two pictures cost about 15 cents an edition.
+`WATCHLIST_ART_PROMPT`, the date and the day's games, and describes both pictures. Code then runs the image tool in a second
+session with each description, `WATCHLIST_ART_STYLE` and the style pictures in `assets/art`, so every day keeps the same
+style. The director looks over each drawing with `WATCHLIST_ART_REVIEW`, and one it turns down gets a second try with a new
+idea. The two pictures cost about 25 cents an edition.
 
 The prompts are app settings because the repo is public. Each is one line, with `\n` where the text has a line break. In the
 review, `{picture}` becomes `TOP` or `PLAN`, and a line that starts with `{lastTry}` is only for the second try.
 
-The style pictures show no team, and each has its own layout, because the drawings copy whatever they have in common. The
-prompt leaves the left fifth of Top and the left two fifths of the Plan to the night sky, because the page and the X cards
-fade them in next to the words from that side.
+The style pictures show no team, and each has its own layout, because the drawings copy whatever they have in common. They
+cover their whole frame, and so do the drawings. The page and the cards give a picture its own part of the card, trim its
+edges to fit, and melt it into the navy next to the words.
 
 The PNGs go to the public `andytv-watchlist` container as Copilot made them, with the content credentials that mark them as
 AI-generated: `20261230/daily/art-top.png` and `art-plan.png`. The page shows WebP copies a tenth of the size, made with
