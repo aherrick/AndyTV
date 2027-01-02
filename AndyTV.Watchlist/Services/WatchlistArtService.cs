@@ -11,7 +11,7 @@ namespace AndyTV.Watchlist.Services;
 // The prompts are app settings, because the repo is public. assets/art holds pictures that show the style.
 public sealed partial class WatchlistArtService(AppSettings settings, ILogger<WatchlistArtService> logger)
 {
-    private const string ModelId = "gpt-6.2-sol";
+    private const string ModelId = "gpt-6.3-astra";
     private const string ImageTool = "image_generation";
 
     // The tool's widest landscape size.
@@ -53,7 +53,7 @@ public sealed partial class WatchlistArtService(AppSettings settings, ILogger<Wa
             new SessionConfig
             {
                 Model = ModelId,
-                ReasoningEffort = "high",
+                ReasoningEffort = "medium",
                 AvailableTools = ["web_search", "web_fetch"],
                 OnPermissionRequest = PermissionHandler.ApproveAll,
             },
@@ -161,7 +161,7 @@ public sealed partial class WatchlistArtService(AppSettings settings, ILogger<Wa
                 prompt = $"{scene.Trim()}\n\n{settings.WatchlistArtStyle}",
                 input_images = StylePictures,
                 size = $"{Width}x{Height}",
-                quality = "medium",
+                quality = "high",
             }
         );
         var result = await studio.Rpc.Tools.ExecuteAsync(ImageTool, arguments, toolCallId: null, cancellationToken);

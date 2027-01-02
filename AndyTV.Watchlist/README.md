@@ -64,11 +64,11 @@ on its own.
 ## Illustrations
 
 `WatchlistArtService` draws two pictures for each edition with Copilot's image tool: the No. 1 matchup, beside that game on
-Top, and that game with the other one to catch, beside the Game Plan. One session, the art director (`gpt-6.2-sol`), gets
+Top, and that game with the other one to catch, beside the Game Plan. One session, the art director (`gpt-6.3-astra`), gets
 `WATCHLIST_ART_PROMPT`, the date and the day's games, and describes both pictures. Code then runs the image tool in a second
 session with each description, `WATCHLIST_ART_STYLE` and the style pictures in `assets/art`, so every day keeps the same
 style. The director looks over each drawing with `WATCHLIST_ART_REVIEW`, and one it turns down gets a second try with a new
-idea. The two pictures cost about 25 cents an edition.
+idea. The two pictures cost about 40 cents an edition.
 
 The prompts are app settings because the repo is public. Each is one line, with `\n` where the text has a line break. In the
 review, `{picture}` becomes `TOP` or `PLAN`, and a line that starts with `{lastTry}` is only for the second try.
