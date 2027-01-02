@@ -36,7 +36,14 @@ public partial class PlayerPage
     // starts a new session, which kills that start, so the phone waits longer than the server before retrying.
     private const int LocalStartupSeconds = 30;
 
+    private const string RotationLockFile = "rotation-lock.json";
+
+    // The small icon on the rotation button, from Font Awesome.
+    private const string TurnsIcon = "\uf2f1";
+    private const string LockedIcon = "\uf023";
+
     private readonly string _sourceUrl;
+    private readonly IStorageProvider _storage;
 
     // VLC's Stop blocks until the stream's connection closes, so VLC calls run in order off the UI thread.
     private Task _vlc = Task.CompletedTask;
@@ -48,6 +55,7 @@ public partial class PlayerPage
     private bool _inBackground;
     private bool _needsRestart;
     private bool _paused;
+    private RotationLock _rotationLock;
 
     public PlayerPage(Channel channel)
     {
@@ -62,6 +70,7 @@ public partial class PlayerPage
         var services = IPlatformApplication.Current.Services;
         services.GetRequiredService<RecentChannelService>().AddOrPromote(channel);
         _localPlaybackService = services.GetRequiredService<LocalPlaybackService>();
+        _storage = services.GetRequiredService<IStorageProvider>();
         _libVLC = services.GetRequiredService<LibVLC>();
         _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
         _mediaPlayer.Playing += (_, _) => FirstPlaying.TrySetResult();
@@ -78,12 +87,21 @@ public partial class PlayerPage
         PlayerTapGesture.Tapped += (_, _) => OnPlayerTapped();
         NowPlaying.Register(Play, Pause);
 
+        // iPads ignore a lock in apps that can share the screen with another one, like this one.
+        RotationGrid.IsVisible = DeviceInfo.Idiom == DeviceIdiom.Phone;
+        if (RotationGrid.IsVisible)
+        {
+            _rotationLock = _storage.ReadJson<RotationLock>(RotationLockFile);
+            RotationButton.Clicked += (_, _) => OnRotationTapped();
+        }
+
         Play();
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        ApplyRotationLock();
         ShowControls();
         // Explicit registrations: RegisterAll relies on reflection, which isn't safe under iOS AOT/trimming.
         WeakReferenceMessenger.Default.Register<AppResumedMessage>(this);
@@ -301,6 +319,33 @@ public partial class PlayerPage
         TopBar.Opacity = visible ? 1 : 0;
         BackButton.InputTransparent = !visible;
         AirPlayBorder.InputTransparent = !visible;
+        RotationGrid.InputTransparent = !visible;
+    }
+
+    // Each tap goes to the next one: turn with the phone, stay horizontal, stay vertical. The next channel starts the same way.
+    private void OnRotationTapped()
+    {
+        _rotationLock = _rotationLock switch
+        {
+            RotationLock.None => RotationLock.Horizontal,
+            RotationLock.Horizontal => RotationLock.Vertical,
+            _ => RotationLock.None,
+        };
+        _storage.WriteJson(RotationLockFile, _rotationLock);
+        ApplyRotationLock();
+        ShowControls();
+    }
+
+    private void ApplyRotationLock()
+    {
+        ScreenRotation.Set(_rotationLock);
+        (RotationButton.Rotation, RotationBadge.Text, var description) = _rotationLock switch
+        {
+            RotationLock.Horizontal => (90, LockedIcon, "Screen locked horizontal"),
+            RotationLock.Vertical => (0, LockedIcon, "Screen locked vertical"),
+            _ => (45, TurnsIcon, "Screen turns with the phone"),
+        };
+        SemanticProperties.SetDescription(RotationButton, description);
     }
 
     protected override void OnDisappearing()
@@ -308,6 +353,7 @@ public partial class PlayerPage
         base.OnDisappearing();
         _closed = true;
         DeviceDisplay.Current.KeepScreenOn = false;
+        ScreenRotation.Set(RotationLock.None);
         NowPlaying.Clear();
 
         WeakReferenceMessenger.Default.UnregisterAll(this);

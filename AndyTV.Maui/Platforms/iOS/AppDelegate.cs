@@ -1,4 +1,5 @@
 using AndyTV.Maui.Messages;
+using AndyTV.Maui.Services;
 using AVFoundation;
 using CommunityToolkit.Mvvm.Messaging;
 using Foundation;
@@ -30,4 +31,8 @@ public class AppDelegate : MauiUIApplicationDelegate
 
         return base.FinishedLaunching(application, launchOptions);
     }
+
+    // Until iOS 27, which asks the SceneDelegate instead.
+    [Export("application:supportedInterfaceOrientationsForWindow:")]
+    public UIInterfaceOrientationMask GetSupportedInterfaceOrientations(UIApplication _, UIWindow __) => ScreenRotation.Allowed;
 }

@@ -169,6 +169,7 @@ AndyTV is built with a modern .NET toolchain and a few carefully chosen librarie
 
 - Search all your playlists at once, or browse them one at a time
 - Star your favorites, and find the last five channels you played at the top of the list
+- On an iPhone, lock the screen horizontal or vertical while you watch, or let it turn with the phone
 - Keep listening when you switch apps, or send the sound to an AirPlay speaker
 - On a slow connection, let your Windows PC shrink the stream first: see [Local Streaming Server](#-local-streaming-server-local)
 

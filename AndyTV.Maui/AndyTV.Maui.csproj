@@ -31,8 +31,8 @@
 		<!-- App Identifier -->
 		<ApplicationId>com.ajh.AndyTV</ApplicationId>
 
-		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<!-- Versions: once one is out in the App Store, Apple takes no more builds for it, so raise this for the next. -->
+		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
 		<ApplicationVersion>1</ApplicationVersion>
 	</PropertyGroup>
 

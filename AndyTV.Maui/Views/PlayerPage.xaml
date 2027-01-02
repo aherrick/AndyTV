@@ -64,6 +64,8 @@
             ColumnDefinitions="Auto,*,Auto"
             ColumnSpacing="10"
             InputTransparent="True"
+            RowDefinitions="Auto,Auto"
+            RowSpacing="10"
             VerticalOptions="Start">
 
             <Button
@@ -118,6 +120,42 @@
                 VerticalOptions="Center">
                 <views:AirPlayButton HeightRequest="30" WidthRequest="30" />
             </Border>
+
+            <!--  The phone is drawn the way the screen is held: tilted while it turns by itself  -->
+            <Grid
+                x:Name="RotationGrid"
+                Grid.Row="1"
+                Grid.Column="2">
+                <Button
+                    x:Name="RotationButton"
+                    Padding="0"
+                    BackgroundColor="#80000000"
+                    CornerRadius="22"
+                    FontFamily="FontAwesomeSolid"
+                    FontSize="18"
+                    HeightRequest="44"
+                    Text="&#xf3cf;"
+                    TextColor="White"
+                    WidthRequest="44" />
+                <Border
+                    Margin="0,0,6,6"
+                    BackgroundColor="Black"
+                    HeightRequest="14"
+                    HorizontalOptions="End"
+                    InputTransparent="True"
+                    StrokeShape="RoundRectangle 7"
+                    StrokeThickness="0"
+                    VerticalOptions="End"
+                    WidthRequest="14">
+                    <Label
+                        x:Name="RotationBadge"
+                        FontFamily="FontAwesomeSolid"
+                        FontSize="9"
+                        HorizontalOptions="Center"
+                        TextColor="White"
+                        VerticalOptions="Center" />
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </ContentPage>
